@@ -217,15 +217,15 @@ input[type=text]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
 <script>
 (function(){
-  /* Link expires one week after it was created: Tue 1 Dec 2026, 7:30 PM Jamaica time. */
-  var EXPIRES_AT = Date.parse("2026-12-02T00:30:00Z");
+  /* Link expires Mon 1 Feb 2027 at 7:30 PM Jamaica time. */
+  var EXPIRES_AT = Date.parse("2027-02-01T19:30:00-05:00");
   if(Date.now() >= EXPIRES_AT){
     var rv = document.getElementById("reveal"); if(rv) rv.remove();
     document.querySelector(".wrap").innerHTML =
       '<p class="brand">The Big Reveal Hunt</p>'+
       '<section class="panel"><p class="eyebrow">Link expired</p>'+
       '<h1 style="font-size:clamp(34px,10vw,56px)">The midway has closed.</h1>'+
-      '<p class="lede">This game was only open for one week. Ask the hosts for a new link.</p></section>';
+      '<p class="lede">This game is now closed. Ask the hosts for a new link.</p></section>';
     return;
   }
   /* ---- Edit these to personalise the game ---- */
