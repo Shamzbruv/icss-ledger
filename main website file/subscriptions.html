@@ -965,7 +965,7 @@
         </div>
       </div>
 
-      <!-- Admin WiPay Link Generator -->
+      <!-- Admin Payment Link Generator -->
       <div id="admin-wipay-generator" class="hidden mt-20 border-t border-gray-100 pt-10 fade-in flex justify-center pb-12">
         <details class="group w-full max-w-lg bg-gray-50 rounded-xl shadow-sm border border-gray-100 transition-all duration-300 open:shadow-md">
           <summary class="flex justify-between items-center cursor-pointer p-5 text-gray-500 font-medium hover:text-cyan-600 list-none outline-none focus:ring-2 focus:ring-cyan-500 rounded-xl">
@@ -974,7 +974,14 @@
           </summary>
           <div class="p-6 bg-white border-t border-gray-100 rounded-b-xl relative">
             <div class="mb-4">
-              <label class="block text-sm font-semibold text-gray-700 mb-1">Currency</label>
+              <label for="payment-gateway" class="block text-sm font-semibold text-gray-700 mb-1">Payment gateway</label>
+              <select id="payment-gateway" class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none text-gray-700 bg-white shadow-sm appearance-none">
+                <option value="wipay">WiPay</option>
+                <option value="fygaro">Fygaro</option>
+              </select>
+            </div>
+            <div class="mb-4">
+              <label for="wipay-currency" class="block text-sm font-semibold text-gray-700 mb-1">Currency</label>
               <select id="wipay-currency" class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none text-gray-700 bg-white shadow-sm appearance-none">
                 <option value="USD">USD (US Dollar)</option>
                 <option value="JMD">JMD (Jamaican Dollar)</option>
@@ -984,29 +991,31 @@
               </select>
             </div>
             <div class="mb-5">
-              <label class="block text-sm font-semibold text-gray-700 mb-1">Amount</label>
+              <label for="wipay-amount" class="block text-sm font-semibold text-gray-700 mb-1">Amount</label>
               <div class="relative">
                 <span class="absolute left-4 top-3.5 text-gray-500 font-medium" id="currency-symbol">$</span>
-                <input type="number" id="wipay-amount" placeholder="0.00" min="1" step="0.01" class="w-full border border-gray-300 rounded-lg pl-9 pr-4 py-3 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none text-gray-700 shadow-sm" style="font-size: 1.1rem;">
+                <input type="number" id="wipay-amount" placeholder="0.00" min="0.01" step="0.01" class="w-full border border-gray-300 rounded-lg pl-9 pr-4 py-3 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none text-gray-700 shadow-sm" style="font-size: 1.1rem;">
               </div>
             </div>
             
             <div class="bg-gradient-to-r from-cyan-50 to-blue-50 rounded-xl p-4 mb-6 border border-cyan-100 flex justify-between items-center shadow-sm">
               <span class="text-sm text-cyan-800 font-semibold flex items-center">
-                <i class="fas fa-sync-alt mr-2 text-cyan-600 text-xs"></i> To be processed (JMD)
+                <i class="fas fa-sync-alt mr-2 text-cyan-600 text-xs"></i> <span id="payment-preview-label">To be processed (JMD)</span>
               </span>
               <span id="wipay-jmd-amount" class="text-xl font-bold text-cyan-700">J$0.00</span>
             </div>
             
-            <button id="generate-wipay-link" class="w-full py-3.5 rounded-xl secondary-bg text-white font-bold hover:bg-cyan-500 transition shadow-md flex justify-center items-center active:scale-95 duration-200">
-              <i class="fas fa-magic mr-2"></i> Generate WiPay Link
+            <p id="fygaro-admin-note" class="hidden mb-4 text-sm text-gray-600">Fygaro links require a <a href="/login" target="_blank" rel="noopener" class="text-cyan-700 underline">Command Center sign-in</a> and are valid for 30 days.</p>
+            <button id="generate-wipay-link" type="button" class="w-full py-3.5 rounded-xl secondary-bg text-white font-bold hover:bg-cyan-500 transition shadow-md flex justify-center items-center active:scale-95 duration-200">
+              <i class="fas fa-magic mr-2" aria-hidden="true"></i> <span id="payment-generate-label">Generate WiPay Link</span>
             </button>
+            <p id="payment-link-error" class="hidden mt-3 text-sm text-red-600" role="alert"></p>
             
             <div id="wipay-output-container" class="mt-6 hidden animate-fade-in">
-              <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2"><i class="fas fa-share-alt mr-1"></i> Shareable Client Link</label>
+              <label for="wipay-generated-link" class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2"><i class="fas fa-share-alt mr-1"></i> Shareable Client Link</label>
               <div class="flex items-stretch shadow-sm rounded-lg overflow-hidden border border-gray-200 focus-within:ring-2 focus-within:ring-cyan-500">
                 <input type="text" id="wipay-generated-link" readonly class="w-full bg-gray-50 px-4 py-3 text-sm text-gray-600 outline-none font-mono tracking-tight selection:bg-cyan-200">
-                <button id="wipay-copy-link" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-5 text-sm font-bold transition flex items-center border-l border-gray-300 shadow-inner">
+                <button id="wipay-copy-link" type="button" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-5 text-sm font-bold transition flex items-center border-l border-gray-300 shadow-inner">
                   <i class="far fa-copy mr-1.5"></i> <span id="wipay-copy-text">Copy</span>
                 </button>
               </div>
@@ -1503,8 +1512,9 @@
       }
     });
 
-    // WiPay Link Generator Logic
+    // Payment Link Generator
     document.addEventListener("DOMContentLoaded", () => {
+      const gatewaySelect = document.getElementById('payment-gateway');
       const currencySelect = document.getElementById('wipay-currency');
       const amountInput = document.getElementById('wipay-amount');
       const jmdAmountDisplay = document.getElementById('wipay-jmd-amount');
@@ -1514,6 +1524,14 @@
       const copyBtn = document.getElementById('wipay-copy-link');
       const copyText = document.getElementById('wipay-copy-text');
       const currencySymbolDisplay = document.getElementById('currency-symbol');
+      const previewLabel = document.getElementById('payment-preview-label');
+      const generateLabel = document.getElementById('payment-generate-label');
+      const fygaroNote = document.getElementById('fygaro-admin-note');
+      const errorMessage = document.getElementById('payment-link-error');
+      const fygaroCurrencies = ['JMD', 'USD'];
+      const usesFygaro = () => gatewaySelect.value === 'fygaro';
+      let authScripts;
+      let copiedTimer;
       
       let exchangeRates = null;
       const JMD_FALLBACK_RATE = 156.50; // Fallback USD to JMD rate
@@ -1524,13 +1542,15 @@
       fetch('https://open.er-api.com/v6/latest/USD')
         .then(res => res.json())
         .then(data => {
-            if(data && data.rates) exchangeRates = data.rates;
+            if (data && data.rates) {
+              exchangeRates = data.rates;
+              updatePreview();
+            }
         })
         .catch(err => console.error("Could not fetch exchange rates:", err));
         
       function calculateJMD() {
         if(!amountInput.value || parseFloat(amountInput.value) <= 0) {
-          jmdAmountDisplay.textContent = 'J$0.00';
           return 0;
         }
         
@@ -1549,47 +1569,119 @@
           jmdTotal = usdAmount * toJmdRate;
         }
         
-        jmdAmountDisplay.textContent = new Intl.NumberFormat('en-JM', { style: 'currency', currency: 'JMD' }).format(jmdTotal);
-        return jmdTotal.toFixed(2);
+        return jmdTotal;
       }
-      
-      if(currencySelect && amountInput) {
-        currencySelect.addEventListener('change', () => {
-          currencySymbolDisplay.textContent = symbols[currencySelect.value] || '$';
-          calculateJMD();
-          outputContainer.classList.add('hidden');
+
+      function updatePreview() {
+        const currency = usesFygaro() ? currencySelect.value : 'JMD';
+        const amount = usesFygaro() ? Number(amountInput.value) : calculateJMD();
+        previewLabel.textContent = `To be processed (${currency})`;
+        jmdAmountDisplay.textContent = new Intl.NumberFormat('en-JM', { style: 'currency', currency }).format(amount || 0);
+        currencySymbolDisplay.textContent = symbols[currencySelect.value];
+      }
+
+      function showError(message) {
+        errorMessage.textContent = message;
+        errorMessage.classList.toggle('hidden', !message);
+      }
+
+      function resetOutput() {
+        clearTimeout(copiedTimer);
+        outputContainer.classList.add('hidden');
+        generatedLinkInput.value = '';
+        copyText.textContent = 'Copy';
+        showError('');
+      }
+
+      function updateGateway() {
+        const fygaro = usesFygaro();
+        for (const option of currencySelect.options) {
+          option.disabled = fygaro && !fygaroCurrencies.includes(option.value);
+        }
+        if (currencySelect.selectedOptions[0]?.disabled) currencySelect.value = 'JMD';
+        generateLabel.textContent = `Generate ${fygaro ? 'Fygaro' : 'WiPay'} Link`;
+        fygaroNote.classList.toggle('hidden', !fygaro);
+        updatePreview();
+        resetOutput();
+      }
+
+      function loadScript(src) {
+        return new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = src;
+          script.onload = resolve;
+          script.onerror = () => {
+            script.remove();
+            reject(new Error('Could not load Command Center sign-in. Please try again.'));
+          };
+          document.head.append(script);
         });
-        
-        amountInput.addEventListener('input', () => {
-          calculateJMD();
-          outputContainer.classList.add('hidden');
+      }
+
+      async function generateFygaroLink(amount, currency) {
+        authScripts ??= Promise.all([
+          window.supabase?.createClient || loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'),
+          window.apiFetch || loadScript('/js/config.js?v=auth-recovery-20261029')
+        ]).catch(error => { authScripts = null; throw error; });
+        await authScripts;
+        const response = await window.apiFetch('/api/payment-links/fygaro', {
+          method: 'POST', body: JSON.stringify({ amount, currency }), signal: AbortSignal.timeout(15000)
         });
-        
-        generateBtn.addEventListener('click', () => {
-          const jmdAmt = calculateJMD();
-          if(jmdAmt <= 0) {
-            alert('Please enter a valid amount.');
-            return;
+        if (response.status === 401) throw new Error('Sign in to Command Center, then generate the link again.');
+        const result = await response.json();
+        if (!response.ok || !result.url) throw new Error(result.error || 'Fygaro could not generate a payment link.');
+        return result.url;
+      }
+
+      gatewaySelect.addEventListener('change', updateGateway);
+      const onAmountChanged = () => { updatePreview(); resetOutput(); };
+      currencySelect.addEventListener('change', onAmountChanged);
+      amountInput.addEventListener('input', onAmountChanged);
+
+      generateBtn.addEventListener('click', async () => {
+        resetOutput();
+        const amount = amountInput.value;
+        if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 ||
+            (usesFygaro() && !/^\d{1,9}(?:\.\d{1,2})?$/.test(amount))) {
+          showError('Enter a positive amount with up to two decimal places.');
+          return;
+        }
+
+        const controls = [generateBtn, gatewaySelect, currencySelect, amountInput];
+        controls.forEach(control => { control.disabled = true; });
+        try {
+          let link;
+          if (usesFygaro()) {
+            generateLabel.textContent = 'Generating Fygaro Link…';
+            link = await generateFygaroLink(amount, currencySelect.value);
+          } else {
+            const jmdAmount = calculateJMD().toFixed(2);
+            if (!(Number(jmdAmount) > 0)) throw new Error('Enter an amount that converts to at least J$0.01.');
+            link = `${window.location.origin}/pay.html?amount=${jmdAmount}&desc=Custom_Invoice`;
           }
-          
-          // Generate raw link back to self proxy pay.html
-          const link = `${window.location.origin}/pay.html?amount=${jmdAmt}&desc=Custom_Invoice`;
           generatedLinkInput.value = link;
           outputContainer.classList.remove('hidden');
-          copyText.textContent = 'Copy';
-        });
-        
-        copyBtn.addEventListener('click', () => {
-          navigator.clipboard.writeText(generatedLinkInput.value).then(() => {
-            copyText.textContent = 'Copied!';
-            copyBtn.classList.add('bg-green-100', 'text-green-800');
-            setTimeout(() => {
-              copyText.textContent = 'Copy';
-              copyBtn.classList.remove('bg-green-100', 'text-green-800');
-            }, 3000);
-          });
-        });
-      }
+        } catch (error) {
+          showError(error.name === 'TimeoutError' ? 'The request timed out. Please try again.' : error.message);
+        } finally {
+          controls.forEach(control => { control.disabled = false; });
+          generateLabel.textContent = `Generate ${usesFygaro() ? 'Fygaro' : 'WiPay'} Link`;
+        }
+      });
+
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(generatedLinkInput.value);
+          copyText.textContent = 'Copied!';
+          clearTimeout(copiedTimer);
+          copiedTimer = setTimeout(() => { copyText.textContent = 'Copy'; }, 3000);
+        } catch {
+          generatedLinkInput.select();
+          showError('Select and copy the link from the field above.');
+        }
+      });
+
+      updateGateway();
       // Admin Toggle Logic (Secret Triple Click + Long Press + URL Parameter)
       const secretTrigger = document.getElementById('admin-secret-trigger');
       const adminGenerator = document.getElementById('admin-wipay-generator');
