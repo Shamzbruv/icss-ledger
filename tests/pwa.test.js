@@ -47,7 +47,7 @@ test('service worker never intercepts APIs, sign-in requests, signing links, or 
 test('admin navigation uses the network online and only a generic fallback offline', async () => {
     const online=worker(); assert.deepEqual(await online.request('/invoices'),{online:true}); assert.deepEqual(online.calls,[]);
     const sw=worker(async()=>{throw new Error('offline');});
-    for(const url of ['/login','/dashboard','/invoices.html','/website-manager?section=careers','/accounting/']) assert.equal(await sw.request(url),sw.offline);
+    for(const url of ['/login','/dashboard','/invoices.html','/payment-links','/website-manager?section=careers','/accounting/']) assert.equal(await sw.request(url),sw.offline);
     assert.ok(sw.calls.every(c=>c[0]==='match'&&c[1]==='/command-center-offline.html'));
     let install;sw.handlers.install({waitUntil:p=>{install=p;}});await install;
     assert.equal(sw.calls.filter(c=>c[0]==='add').length,1);
