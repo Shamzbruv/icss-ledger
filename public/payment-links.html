@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#0b2447">
+    <title>Payment Links | ICSS Command Center</title>
+    <link rel="icon" href="/assets/icss-logo.png">
+    <link rel="manifest" href="/command-center.webmanifest">
+    <link rel="apple-touch-icon" href="/assets/app-icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="/css/style.css?v=20261101-app">
+    <link rel="stylesheet" href="/css/pwa.css?v=20261101">
+    <script defer src="/js/pwa.js?v=20261101"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="/js/config.js?v=restore-20261029"></script>
+    <script type="module" src="/js/layout.js?v=20261208-payment-links"></script>
+    <script type="module" src="/js/payment-links.js?v=20261208"></script>
+</head>
+<body>
+    <main class="container fade-in">
+        <header class="page-hero">
+            <div>
+                <h2>Payment Links</h2>
+                <p>Create a one-time payment link to share with a customer.</p>
+            </div>
+        </header>
+
+        <p id="payment-link-session" role="status" class="text-muted">Checking your Command Center session…</p>
+
+        <div id="payment-link-workspace" class="card" hidden>
+            <form id="payment-link-form">
+                <div class="form-grid">
+                    <div>
+                        <label for="payment-gateway">Payment gateway</label>
+                        <select id="payment-gateway">
+                            <option value="wipay">WiPay</option>
+                            <option value="fygaro">Fygaro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="payment-currency">Currency</label>
+                        <select id="payment-currency">
+                            <option value="JMD">JMD</option>
+                            <option value="USD">USD</option>
+                            <option value="GBP">GBP</option>
+                            <option value="CAD">CAD</option>
+                            <option value="EUR">EUR</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="payment-amount">Amount</label>
+                        <input id="payment-amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required>
+                    </div>
+                </div>
+
+                <p class="text-muted">Checkout amount <output for="payment-gateway payment-currency payment-amount" id="payment-preview">J$0.00</output></p>
+                <p id="payment-expiry-note" class="text-muted" hidden>Fygaro links expire after 30 days.</p>
+                <button type="submit" id="payment-generate" class="btn btn-primary mt-3">Generate WiPay Link</button>
+            </form>
+
+            <p id="payment-link-error" class="mt-3" role="alert" hidden></p>
+            <div id="payment-result" class="mt-4" hidden>
+                <label for="payment-url">Customer payment link</label>
+                <div class="d-flex align-items-center gap-2">
+                    <input id="payment-url" type="url" readonly>
+                    <button id="payment-copy" type="button" class="btn btn-secondary">Copy link</button>
+                </div>
+                <p id="payment-link-feedback" class="text-muted mt-3" role="status"></p>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

@@ -4,7 +4,7 @@
 const CACHE_NAME = 'icss-command-center-offline-v1';
 const OFFLINE_URL = '/command-center-offline.html';
 const ADMIN_PATHS = new Set([
-    '/login', '/dashboard', '/invoices', '/contracts', '/partner-contracts',
+    '/login', '/dashboard', '/invoices', '/payment-links', '/contracts', '/partner-contracts',
     '/halomanage-partnerships', '/referral-contracts', '/leads', '/reviews-admin',
     '/link-hub-admin', '/website-manager', '/client-care', '/client-care-pulse', '/accounting'
 ]);
