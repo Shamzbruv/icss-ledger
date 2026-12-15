@@ -183,3 +183,48 @@ An internet connection is required to load records or save changes.
 
 App icons are code-native assets under `public/assets/app-icons/`. The Invoice
 navigation and page header use inline SVG so they render without an icon font.
+
+## Recurring invoices (wire / cash subscriptions)
+
+Any subscription can bill itself: each **schedule** links a client to a plan (or a custom line item), and the daily job creates a normal invoice (same `INV-ICSS-###` numbering, PDF, Resend email and ledger posting as the manual form), emails it, marks it overdue when unpaid past the due date, and sends polite reminders until you mark it paid. Payment method is per schedule: **wire** or **cash**. No late fees are added.
+
+### How it works
+- **Schedules** (`recurring_invoice_schedules`, migration `sql/09_recurring_invoices.sql`): client, plan, line item, amount mode, frequency (monthly/quarterly/yearly), issue day (29–31 fall back to the month's last day), due rule (same day next month, or N days after issue), start/end, status (active/paused/cancelled/ended), payment method + optional instructions override, notes template, reminder settings.
+- **Amount modes:** `fixed_jmd` — enter the USD price and *your* USD→JMD rate; the JMD amount is computed once (half-up to the cent, e.g. 67.99 × 159.09 = J$10,816.53) and stays fixed until you edit it. `usd_converted` — re-converted at each invoice using the free open.er-api.com mid-market rate; if that fails, the last stored rate is used and you're warned. `fixed_usd` — bill in USD. The rate, source and date used are stored on each invoice.
+- **Idempotent:** one invoice per schedule per billing period (unique index + pre-check). Running the job many times a day is safe. If runs were missed, only the latest period is invoiced and the skipped dates are reported to you.
+- **Reminders** (only while Unpaid/Partial, stop the moment it's Paid): 7 days before due, on the due date, 3 and 7 days after (you're CC'd from day 7), then weekly to a maximum of 4 overdue notices. Each reminder kind is logged once per invoice (`recurring_invoice_email_log`), so none repeat. Pause per invoice from the Recurring Invoices page.
+- **Website plans are auto-detected** from `subscriptions.html` (live page, falling back to the deployed copy) at the start of every daily run and when the Recurring Invoices page opens. A plan added to the website is inserted into `service_plans` (migration `sql/10_website_plan_sync.sql`) and appears in the plan picker and the invoice **Service Type** list. A changed website price is **flagged, never applied** to the stored plan or existing schedules.
+
+### Environment variables
+| Variable | Purpose |
+|---|---|
+| `RESEND_API_KEY` | Existing email provider (required to send). |
+| `CRON_SECRET` | Protects `POST /api/jobs/recurring-billing` (header `x-cron-secret`). |
+| `RECURRING_BILLING_ADMIN_EMAIL` | You: run summaries, CC on firm overdue notices. |
+| `RECURRING_PROOF_OF_PAYMENT_EMAIL` | Address clients email wire proof to (defaults to the admin email). |
+| `RECURRING_WIRE_INSTRUCTIONS` | Default wire instructions (bank, account name/number, SWIFT, branch). Use `\n` for new lines. Schedules can override. |
+| `RECURRING_CASH_INSTRUCTIONS` | Optional default cash instructions. |
+| `RECURRING_BILLING_TEST_RECIPIENT` | Development safety valve: redirects **every** recurring-billing email to this address. Leave empty in production. |
+| `RECURRING_BILLING_DRY_RUN` | `true` makes the CLI job dry-run. |
+| `WEBSITE_SUBSCRIPTIONS_URL` | Optional; defaults to https://icreatesolutionsandservices.com/subscriptions.html |
+| `EMAIL_AUDIT_BCC` | Existing: BCC copy of every email. |
+
+Bank details are never stored in source: they come from the env var or the schedule.
+
+### Scheduler (Railway)
+Add a second Railway service from this repo, set its config-as-code path to `railway.cron.toml` (runs `node scripts/runRecurringBilling.js` at `0 13 * * *` UTC = 08:00 America/Jamaica), and give it the same variables as the web service. Manual runs:
+```bash
+node scripts/runRecurringBilling.js --dry-run
+```
+```bash
+curl -X POST -H "x-cron-secret: $CRON_SECRET" "https://<your-app>/api/jobs/recurring-billing?dryRun=true"
+```
+In the app, **Recurring Invoices → Dry run today's job** does the same while signed in.
+
+### Add a recurring client
+1. Command Center → **Recurring Invoices → + New schedule**. Pick the client and plan (price and service type fill in), choose wire or cash, enter your rate for a fixed JMD amount, set the issue day and due rule.
+2. Save (schedules start **paused**), click **Preview next** to see the exact invoice, notes and email, then **Resume**. Resume is blocked until there is a client, a real billing email, an amount and (for wire) instructions.
+3. **Run now** bills the next period immediately; it never duplicates a period.
+
+### Mark an invoice paid
+Recurring Invoices → recurring invoice → **Record payment**: date received, net amount received, method, reference, notes. A full amount marks it **Paid** (reminders stop, optional thank-you receipt with PDF). A smaller amount marks it **Partial** and shows the shortfall (e.g. wire fees) so you can decide whether to follow up; reminders continue for the balance. Payments are posted to the ledger (wire → bank 1010, cash → 1000).

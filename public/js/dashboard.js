@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
-    const [overviewResult] = await Promise.allSettled([loadOverview(), loadRecentActivity()]);
+    const [overviewResult] = await Promise.allSettled([loadOverview(), loadRecentActivity(), loadRecurringOverdue()]);
     if (overviewResult.status === 'rejected') {
         console.error(overviewResult.reason);
         document.getElementById('attentionFeed').innerHTML = '<div class="all-clear"><i class="fas fa-triangle-exclamation"></i><div><strong>Overview unavailable</strong><span>Refresh the page to try again.</span></div></div>';
@@ -56,6 +56,23 @@ async function loadOverview() {
             <span class="attention-date">${escapeDashboardHtml(relativeDate(alert.date))}</span>
             <i class="fas fa-chevron-right attention-arrow"></i>
         </a>`).join('');
+}
+
+async function loadRecurringOverdue() {
+    const element = document.getElementById('metricRecurringOverdue');
+    if (!element) return;
+    try {
+        const response = await apiFetch('/api/recurring-invoices/summary');
+        const summary = await response.json();
+        if (!response.ok) throw new Error(summary.error || 'Recurring summary failed');
+        element.textContent = Number(summary.overdueCount || 0).toLocaleString();
+        element.closest('a').title = summary.overdue?.length
+            ? summary.overdue.map(item => `${item.invoice_number} · ${item.client || ''} · due ${item.due_date}`).join('\n')
+            : 'No overdue recurring invoices';
+    } catch (error) {
+        console.error(error);
+        element.textContent = '—';
+    }
 }
 
 async function loadRecentActivity() {

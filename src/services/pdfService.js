@@ -296,13 +296,20 @@ function generateInvoicePDF(invoiceData, clientData, items) {
 
             // --- 8. PAYMENT DETAILS (Left) ---
             const payY = y + 60;
-            doc.fillColor('#002B49').fontSize(10).font('Helvetica-Bold').text('PAYMENT METHOD', 40, payY);
+            doc.fillColor('#002B49').fontSize(10).font('Helvetica-Bold')
+                .text(invoiceData.payment_details_heading || 'PAYMENT METHOD', 40, payY);
 
             doc.fillColor('#333333').font('Helvetica').fontSize(9).moveDown(0.5);
-            doc.text('Account Holder: iCreate Solutions & Services');
-            doc.text('Bank Name: FCIB (First Caribbean International Bank)');
-            doc.text('Branch: KING STREET');
-            doc.text('Account Number: 1002389240');
+            if (Array.isArray(invoiceData.payment_details_lines) && invoiceData.payment_details_lines.length) {
+                // Recurring invoices: instructions come from the schedule / env, never source code.
+                invoiceData.payment_details_lines.slice(0, 8).forEach(line => doc.text(String(line), { width: 300 }));
+                if (invoiceData.billing_period) doc.text(`Billing period: ${invoiceData.billing_period}`, { width: 300 });
+            } else {
+                doc.text('Account Holder: iCreate Solutions & Services');
+                doc.text('Bank Name: FCIB (First Caribbean International Bank)');
+                doc.text('Branch: KING STREET');
+                doc.text('Account Number: 1002389240');
+            }
 
             if (invoiceData.reference_code) {
                 doc.moveDown(0.5).font('Helvetica-Bold').text('Reference Code: ' + invoiceData.reference_code, { continued: false });

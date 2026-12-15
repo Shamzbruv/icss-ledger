@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#0b2447">
+    <title>Recurring Invoices | ICSS Command Center</title>
+    <link rel="icon" href="/assets/icss-logo.png">
+    <link rel="manifest" href="/command-center.webmanifest">
+    <link rel="apple-touch-icon" href="/assets/app-icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="/css/style.css?v=20261101-app">
+    <link rel="stylesheet" href="/css/pwa.css?v=20261101">
+    <style>
+        .ri-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+        .ri-problems { margin: .35rem 0 0; padding-left: 1.1rem; color: var(--warning-color); font-size: .82rem; }
+        .ri-muted { color: var(--text-muted); font-size: .85rem; }
+        .ri-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+        .ri-badge-recurring { background: rgba(0,174,239,.15); color: var(--secondary-color); border: 1px solid rgba(0,174,239,.35); }
+        .ri-wide { max-width: 860px !important; }
+        .ri-grid-full { grid-column: 1 / -1; }
+        .ri-preview-frame { width: 100%; height: 520px; border: 1px solid var(--border-color); border-radius: 10px; background: #fff; }
+        .ri-kv { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 1rem; }
+        .ri-kv dt { color: var(--text-muted); }
+        .ri-kv dd { margin: 0; white-space: pre-wrap; }
+        .ri-log { width: 100%; font-size: .85rem; }
+        .ri-log td, .ri-log th { padding: .4rem .5rem; border-bottom: 1px solid var(--border-color); text-align: left; }
+        .ri-alert { padding: .75rem 1rem; border-radius: 10px; margin: .75rem 0; }
+        .ri-alert.warn { background: rgba(243,156,18,.12); border: 1px solid rgba(243,156,18,.4); }
+        .ri-alert.ok { background: rgba(40,167,69,.12); border: 1px solid rgba(40,167,69,.4); }
+        .ri-alert.err { background: rgba(231,76,60,.12); border: 1px solid rgba(231,76,60,.4); }
+        textarea.form-control { min-height: 90px; }
+    </style>
+    <script defer src="/js/pwa.js?v=20261101"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/config.js?v=restore-20261029"></script>
+    <script type="module" src="/js/layout.js?v=20261215-recurring"></script>
+    <script type="module" src="/js/recurring-invoices.js?v=20261215"></script>
+</head>
+<body>
+<div class="container fade-in">
+    <section class="page-hero">
+        <div>
+            <span class="page-eyebrow">Billing automation</span>
+            <h2>Recurring Invoices</h2>
+            <p>Subscriptions paid by wire or cash that invoice themselves, send reminders, and stop when paid.</p>
+        </div>
+        <div class="ri-toolbar">
+            <button type="button" class="btn btn-secondary" id="syncPlansBtn" title="Detect plans on icreatesolutionsandservices.com/subscriptions.html">Sync plans from website</button>
+            <button type="button" class="btn btn-secondary" id="dryRunBtn">Dry run today's job</button>
+            <button type="button" class="btn btn-primary" id="newScheduleBtn">+ New schedule</button>
+        </div>
+    </section>
+
+    <div id="pageMessage" role="status"></div>
+
+    <div class="card">
+        <h2 class="card-title">Schedules</h2>
+        <div class="table-responsive">
+            <table class="table-mobile-cards">
+                <thead><tr><th>Client / schedule</th><th>Service</th><th>Amount</th><th>Method</th><th>Next run</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="scheduleBody"><tr><td colspan="7">Loading…</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <h2 class="card-title">Recurring invoices</h2>
+        <div class="table-responsive">
+            <table class="table-mobile-cards">
+                <thead><tr><th>Invoice #</th><th>Client</th><th>Period</th><th>Amount</th><th>Balance</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="invoiceBody"><tr><td colspan="8">Loading…</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Schedule editor -->
+<div id="scheduleModal" class="modal-overlay d-none" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle">
+    <div class="modal-content card ri-wide">
+        <div class="modal-header"><h3 id="scheduleModalTitle">New recurring schedule</h3><button type="button" class="btn btn-sm btn-outline-light" data-close>✕</button></div>
+        <form id="scheduleForm" class="modal-body">
+            <input type="hidden" name="id">
+            <div class="form-grid">
+                <div><label for="sf-client">Client</label><select id="sf-client" name="client_id" class="form-control"></select></div>
+                <div><label for="sf-plan">Subscription plan</label><select id="sf-plan" name="plan_id" class="form-control"></select></div>
+                <div><label for="sf-label">Schedule name</label><input id="sf-label" name="label" class="form-control" required maxlength="120" placeholder="e.g. Content Refresh – Acme"></div>
+                <div><label for="sf-service">Service type</label>
+                    <select id="sf-service" name="service_code" class="form-control">
+                        <option value="REFRESH">Content Refresh</option><option value="MAINT">Web Maintenance</option>
+                        <option value="HOST_PRO">Hosting Only</option><option value="HOST_DOM">Hosting + Domain Management</option>
+                        <option value="MONITOR">App Monitoring</option><option value="GD">Graphic Designs</option>
+                        <option value="AUTO_BIZ">Business Automation</option><option value="AUTO_IND">Industry Automation</option>
+                        <option value="WEB">Website Development</option><option value="APP">App Development</option>
+                        <option value="CON">Consultation</option><option value="CUST">Custom Service</option>
+                    </select></div>
+                <div class="ri-grid-full"><label for="sf-desc">Line item description</label><input id="sf-desc" name="line_description" class="form-control" required maxlength="300"><small class="ri-muted">The billing period (e.g. “– January 2027”) is appended automatically.</small></div>
+                <div><label for="sf-email">Billing email (optional override)</label><input id="sf-email" name="billing_email" class="form-control" placeholder="Defaults to the client's billing email"></div>
+                <div><label for="sf-cc">CC (optional)</label><input id="sf-cc" name="cc_emails" class="form-control" placeholder="comma separated"></div>
+
+                <div><label for="sf-method">Payment method</label><select id="sf-method" name="payment_method" class="form-control"><option value="wire">Bank wire</option><option value="cash">Cash</option></select></div>
+                <div><label for="sf-mode">Amount</label>
+                    <select id="sf-mode" name="amount_mode" class="form-control">
+                        <option value="fixed_jmd">Fixed JMD (from USD price × your rate)</option>
+                        <option value="usd_converted">JMD at live rate each time</option>
+                        <option value="fixed_usd">Bill in USD</option>
+                    </select></div>
+                <div><label for="sf-usd">Plan price (USD)</label><input id="sf-usd" name="amount_usd" class="form-control" inputmode="decimal" placeholder="67.99"></div>
+                <div data-mode="fixed_jmd"><label for="sf-rate">Your USD→JMD rate</label><input id="sf-rate" name="manual_fx_rate" class="form-control" inputmode="decimal" placeholder="e.g. 159.09"></div>
+                <div data-mode="fixed_jmd"><label for="sf-jmd">Fixed JMD amount</label><input id="sf-jmd" name="fixed_amount_jmd" class="form-control" inputmode="decimal"><small class="ri-muted" id="sf-jmd-hint">Computed from price × rate (half-up to the cent), or type it directly.</small></div>
+
+                <div><label for="sf-freq">Frequency</label><select id="sf-freq" name="frequency" class="form-control"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></div>
+                <div><label for="sf-day">Issue on day of month</label><input id="sf-day" name="issue_day" type="number" min="1" max="31" class="form-control" value="14"><small class="ri-muted">29–31 fall back to the last day in shorter months.</small></div>
+                <div><label for="sf-due-rule">Due date</label><select id="sf-due-rule" name="due_rule" class="form-control"><option value="same_day_next_month">Same day next month</option><option value="days_after_issue">N days after issue</option></select></div>
+                <div data-due="days_after_issue"><label for="sf-due-days">Days until due</label><input id="sf-due-days" name="due_days" type="number" min="0" max="120" class="form-control" value="30"></div>
+                <div><label for="sf-start">Start date</label><input id="sf-start" name="start_date" type="date" class="form-control"></div>
+                <div><label for="sf-end">End date (optional)</label><input id="sf-end" name="end_date" type="date" class="form-control"></div>
+                <div data-edit-only><label for="sf-next">Next run date</label><input id="sf-next" name="next_run_date" type="date" class="form-control"></div>
+
+                <div class="ri-grid-full"><label for="sf-instr">Payment instructions (optional override)</label><textarea id="sf-instr" name="payment_instructions" class="form-control" placeholder="Leave blank to use RECURRING_WIRE_INSTRUCTIONS / RECURRING_CASH_INSTRUCTIONS from the server environment."></textarea></div>
+                <div class="ri-grid-full"><label for="sf-notes">Additional Notes template (optional)</label><textarea id="sf-notes" name="notes_template" class="form-control" placeholder="Blank = default wording for the payment method. Placeholders: {invoice_number} {amount} {amount_jmd} {amount_usd} {rate} {due_date} {month} {billing_period} {payment_instructions} {proof_email}"></textarea></div>
+                <div><label><input type="checkbox" name="reminders_enabled" checked> Send payment reminders</label><br><small class="ri-muted">7 days before, on the due date, 3 and 7 days after (you're copied), then weekly — max 4 overdue notices.</small></div>
+                <div><label><input type="checkbox" name="send_receipt_on_payment" checked> Email a “payment received” receipt</label></div>
+            </div>
+            <p id="scheduleFormError" class="ri-alert err d-none" role="alert"></p>
+            <div class="ri-toolbar mt-3"><button type="submit" class="btn btn-primary">Save schedule</button><button type="button" class="btn btn-secondary" data-close>Cancel</button><span class="ri-muted">New schedules start paused — preview, then Resume.</span></div>
+        </form>
+    </div>
+</div>
+
+<!-- Preview -->
+<div id="previewModal" class="modal-overlay d-none" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+    <div class="modal-content card ri-wide">
+        <div class="modal-header"><h3 id="previewTitle">Next invoice preview</h3><button type="button" class="btn btn-sm btn-outline-light" data-close>✕</button></div>
+        <div class="modal-body" id="previewBody"></div>
+    </div>
+</div>
+
+<!-- Record payment -->
+<div id="paymentModal" class="modal-overlay d-none" role="dialog" aria-modal="true" aria-labelledby="paymentTitle">
+    <div class="modal-content card">
+        <div class="modal-header"><h3 id="paymentTitle">Record payment</h3><button type="button" class="btn btn-sm btn-outline-light" data-close>✕</button></div>
+        <form id="paymentForm" class="modal-body">
+            <input type="hidden" name="invoice_id">
+            <p class="ri-muted" id="paymentSummary"></p>
+            <div class="mb-3"><label for="pf-amount">Amount received (net)</label><input id="pf-amount" name="amount_received" class="form-control" inputmode="decimal" required></div>
+            <div class="mb-3"><label for="pf-date">Date received</label><input id="pf-date" name="date_received" type="date" class="form-control" required></div>
+            <div class="mb-3"><label for="pf-method">Method</label><select id="pf-method" name="method" class="form-control"><option value="wire">Bank wire</option><option value="cash">Cash</option></select></div>
+            <div class="mb-3"><label for="pf-ref">Reference (optional)</label><input id="pf-ref" name="reference" class="form-control" maxlength="120"></div>
+            <div class="mb-3"><label for="pf-notes">Notes (optional)</label><input id="pf-notes" name="notes" class="form-control" maxlength="1000"></div>
+            <p id="pf-shortfall" class="ri-alert warn d-none"></p>
+            <label><input type="checkbox" name="send_receipt" checked> Email the client a receipt</label>
+            <p id="paymentResult" class="d-none" role="status"></p>
+            <div class="ri-toolbar mt-3"><button type="submit" class="btn btn-primary">Save payment</button><button type="button" class="btn btn-secondary" data-close>Close</button></div>
+        </form>
+    </div>
+</div>
+
+<!-- History -->
+<div id="historyModal" class="modal-overlay d-none" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <div class="modal-content card ri-wide">
+        <div class="modal-header"><h3 id="historyTitle">Invoice history</h3><button type="button" class="btn btn-sm btn-outline-light" data-close>✕</button></div>
+        <div class="modal-body" id="historyBody"></div>
+    </div>
+</div>
+</body>
+</html>

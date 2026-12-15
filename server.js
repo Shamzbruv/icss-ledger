@@ -118,7 +118,7 @@ const checkAuth = async (req, res, next) => {
     // PayPal webhook must stay open; its own handler verifies the signature
     // Jobs/Cron endpoints are protected by CRON_SECRET inside their specific handlers
     const isPublicWebhook = currentPath === '/api/paypal/webhook';
-    const isProtectedCronRoute = currentPath === '/api/jobs/run-due-pulses';
+    const isProtectedCronRoute = currentPath === '/api/jobs/run-due-pulses' || currentPath === '/api/jobs/recurring-billing';
     if (isPublicWebhook || isProtectedCronRoute) {
         return next();
     }
@@ -222,6 +222,7 @@ const { getInvoiceEmailContent, getWelcomeSubscriptionTemplate } = require('./sr
 const { sendPaymentReceipt } = require('./src/services/automationService');
 const { computeInvoiceState, validateInvoiceState } = require('./src/services/invoiceStateService');
 const { queueOutboxEvent } = require('./src/services/outboxEventService');
+const { getNextInvoiceNumber } = require('./src/services/invoiceNumberService');
 
 const leadsRouter = require('./src/routes/leads');
 const reviewsRouter = require('./src/routes/reviews');
@@ -241,6 +242,22 @@ router.use('/api/partner-contracts', partnerContractsRouter);
 router.use('/api/info-requests', infoRequestsRouter);
 router.use('/api/reveal-hunt', require('./src/routes/revealHunt')(supabase));
 router.use('/api/payment-links', require('./src/routes/paymentLinks')());
+
+// Recurring invoices (wire/cash subscriptions that invoice + remind themselves).
+async function refreshServiceNames() {
+    const { data, error } = await supabase.from('service_plans').select('name, service_code').not('service_code', 'is', null);
+    if (!error) require('./src/services/invoiceStateService').registerServiceNames((data || []).map(p => ({ code: p.service_code, name: p.name })));
+}
+refreshServiceNames().catch(() => {});
+const recurringBilling = require('./src/services/recurringBilling/index').createDefaultRecurringBilling(supabase, { onPlansChanged: refreshServiceNames });
+const recurringInvoiceRoutes = require('./src/routes/recurringInvoices')({
+    billing: recurringBilling,
+    repo: require('./src/services/recurringBilling/repo').createSupabaseRepo(supabase),
+    onPlansChanged: refreshServiceNames,
+    isHosted: process.env.NODE_ENV === 'production' || Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID || process.env.RAILWAY_SERVICE_ID)
+});
+router.use('/api/recurring-invoices', recurringInvoiceRoutes.router);
+router.use('/api/jobs', recurringInvoiceRoutes.jobs);
 
 const DEFAULT_LINK_HUB = {
     profile: {
@@ -775,42 +792,8 @@ router.post('/api/invoices/create', async (req, res) => {
         const pct = parseInt(paymentPercentage || 100);
         const remaining = totalAmount; // Initially full amount is remaining (pending)
 
-        // 2.6 Generate Sequential Invoice Number (INV-ICSS-XXX)
-        // Find ALL invoices that match the pattern to find the absolute max
-        const { data: allInvoices, error: lastInvError } = await supabase
-            .from('invoices')
-            .select('invoice_number')
-            .ilike('invoice_number', 'INV-ICSS-%');
-
-        if (lastInvError) {
-            console.error('Error fetching invoices for numbering:', lastInvError);
-        }
-
-        let maxSeq = 0;
-        if (allInvoices && allInvoices.length > 0) {
-            allInvoices.forEach(inv => {
-                const parts = inv.invoice_number.split('-');
-                for (const part of parts) {
-                    // Stricter check: must be purely numeric characters
-                    if (/^\d+$/.test(part)) {
-                        const num = parseInt(part);
-                        if (num > maxSeq) {
-                            maxSeq = num;
-                        }
-                    }
-                }
-            });
-        }
-
-        let nextSeq = maxSeq + 1;
-        const { data: sequenceValue, error: sequenceError } = await supabase.rpc('get_next_invoice_sequence');
-        if (!sequenceError && Number.isFinite(Number(sequenceValue))) {
-            nextSeq = Number(sequenceValue);
-        } else if (sequenceError) {
-            console.warn(`Invoice sequence RPC unavailable; using compatibility fallback: ${sequenceError.message}`);
-        }
-        // Format: INV-ICSS-001
-        const invoiceNumber = `INV-ICSS-${String(nextSeq).padStart(3, '0')}`;
+        // 2.6 Generate Sequential Invoice Number (INV-ICSS-XXX), shared with recurring billing
+        const invoiceNumber = await getNextInvoiceNumber(supabase);
         console.log('Generated Invoice Number:', invoiceNumber);
 
         // 3. Create Invoice Record
@@ -3531,6 +3514,10 @@ router.get('/dashboard', (req, res) => {
 
 router.get('/invoices', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'invoices.html'));
+});
+
+router.get('/recurring-invoices', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'recurring-invoices.html'));
 });
 
 router.get('/client-care-pulse', (req, res) => {

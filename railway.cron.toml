@@ -1,0 +1,13 @@
+# Railway config for the recurring-billing CRON service (a second service from
+# this same repo). In Railway: New Service -> this repo -> Settings ->
+# "Config-as-code" path = railway.cron.toml. Give it the same env vars as the web service.
+#
+# Cron is UTC. 13:00 UTC = 08:00 America/Jamaica (UTC-05:00, no DST).
+
+[build]
+builder = "NIXPACKS"
+
+[deploy]
+startCommand = "node scripts/runRecurringBilling.js"
+cronSchedule = "0 13 * * *"
+restartPolicyType = "NEVER"

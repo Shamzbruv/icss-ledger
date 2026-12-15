@@ -22,7 +22,7 @@ const SERVICE_NAMES = {
 };
 
 function getServiceName(code) {
-  return SERVICE_NAMES[code] || code || 'Service';
+  return SERVICE_NAMES[code] || require('./invoiceStateService').getServiceName(code);
 }
 
 function escapeHtml(value) {

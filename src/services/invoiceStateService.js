@@ -17,8 +17,18 @@ const SERVICE_NAMES = {
     'CUST': 'Custom Service'
 };
 
+// Plans detected on the website (service_plans.service_code) are registered at
+// runtime so new subscriptions display by name without a code change.
+const DYNAMIC_SERVICE_NAMES = {};
+
+function registerServiceNames(entries = []) {
+    for (const { code, name } of entries) {
+        if (code && name && !SERVICE_NAMES[code]) DYNAMIC_SERVICE_NAMES[code] = name;
+    }
+}
+
 function getServiceName(code) {
-    return SERVICE_NAMES[code] || code || 'Service';
+    return SERVICE_NAMES[code] || DYNAMIC_SERVICE_NAMES[code] || code || 'Service';
 }
 
 function normalizeCurrency(value) {
@@ -228,4 +238,4 @@ function validateInvoiceState(state) {
     return true;
 }
 
-module.exports = { computeInvoiceState, validateInvoiceState, getServiceName, normalizeCurrency, formatCurrency, INVOICE_STATUS_THEME_MAP };
+module.exports = { computeInvoiceState, validateInvoiceState, getServiceName, registerServiceNames, normalizeCurrency, formatCurrency, INVOICE_STATUS_THEME_MAP };
