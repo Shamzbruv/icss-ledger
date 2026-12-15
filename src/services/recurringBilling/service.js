@@ -529,8 +529,10 @@ function createRecurringBillingService(deps) {
 
         const open = ['UNPAID', 'PARTIAL'].includes(invoice.payment_status);
         const today = dates.businessToday(now());
+        const keepsDay = String(invoice.issue_date || '').slice(0, 10) === issueDate;
         const patch = {
-            issue_date: issueDate,
+            // Midday Jamaica time, so the stored timestamp reads as the same calendar day everywhere.
+            issue_date: keepsDay ? invoice.issue_date : `${issueDate}T12:00:00-05:00`,
             due_date: dueDate,
             billing_period: label,
             billing_period_start: period.start,
