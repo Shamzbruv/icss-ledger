@@ -122,17 +122,23 @@ function createRecurringBillingService(deps) {
         };
     }
 
-    async function deliverInvoice(invoiceId, { dryRun = false, preloaded } = {}) {
+    /**
+     * Send (or, with `correction`, re-send) an invoice email.
+     * correction: { reason } sends a "Corrected invoice" email under its own log
+     * kind, so a correction can go out even though the original was sent.
+     */
+    async function deliverInvoice(invoiceId, { dryRun = false, preloaded, correction = null } = {}) {
         const invoice = preloaded?.invoice || await repo.getInvoice(invoiceId);
         if (!invoice) throw new Error('Invoice not found');
         const schedule = preloaded?.schedule || await repo.getSchedule(invoice.recurring_schedule_id);
         const client = invoice.clients || schedule?.clients;
         const items = invoice.invoice_items || preloaded?.items || [];
         const instructions = paymentInstructions(schedule);
-        const content = templates.invoiceEmail({ invoice, schedule, client, instructions, proofEmail: proofEmail() });
+        const content = templates.invoiceEmail({ invoice, schedule, client, instructions, proofEmail: proofEmail(), correction });
         const { to, cc } = recipientsFor(schedule, client);
+        const kind = correction ? `invoice_corrected_${correction.key || Date.now()}` : 'invoice';
         return sendLogged({
-            invoice, schedule, kind: 'invoice', to, cc, subject: content.subject, dryRun,
+            invoice, schedule, kind, to, cc, subject: content.subject, dryRun,
             send: async routed => {
                 const pdf = await generateInvoicePDF(pdfInvoice(invoice, schedule), client, items);
                 await sendInvoiceEmail(routed.to, content.subject, content.text, content.html, pdf, invoice.invoice_number, null, routed.cc.length ? routed.cc : null);
@@ -494,11 +500,72 @@ function createRecurringBillingService(deps) {
         };
     }
 
+    /**
+     * Fix a recurring invoice that went out with the wrong period or dates, and
+     * optionally email the client a "Corrected invoice". Amounts are not touched.
+     * input: { issue_date, due_date, billing_period?, next_run_date?, reason?, send_email? }
+     */
+    async function correctInvoice(invoiceId, input = {}) {
+        const invoice = await repo.getInvoice(invoiceId);
+        if (!invoice?.recurring_schedule_id) throw Object.assign(new Error('Recurring invoice not found'), { status: 404 });
+        const schedule = await repo.getSchedule(invoice.recurring_schedule_id);
+        const bad = message => Object.assign(new Error(message), { status: 400 });
+        const issueDate = String(input.issue_date || '').slice(0, 10);
+        const dueDate = String(input.due_date || '').slice(0, 10);
+        if (!dates.isIsoDate(issueDate)) throw bad('Enter a valid issue date.');
+        if (!dates.isIsoDate(dueDate) || dueDate < issueDate) throw bad('Enter a due date on or after the issue date.');
+        const period = dates.billingPeriod(issueDate, schedule?.frequency || 'monthly');
+        const label = String(input.billing_period || '').trim() || period.label;
+        if (label.length > 80) throw bad('Billing period label is too long.');
+        if (period.start !== invoice.billing_period_start) {
+            const clash = await repo.findInvoiceForPeriod(invoice.recurring_schedule_id, period.start);
+            if (clash && clash.id !== invoice.id) throw bad(`${clash.invoice_number} already covers that period.`);
+        }
+        let nextRun = null;
+        if (input.next_run_date) {
+            nextRun = String(input.next_run_date).slice(0, 10);
+            if (!dates.isIsoDate(nextRun) || nextRun <= issueDate) throw bad('The next run date must come after this invoice\'s issue date.');
+        }
+
+        const open = ['UNPAID', 'PARTIAL'].includes(invoice.payment_status);
+        const today = dates.businessToday(now());
+        const patch = {
+            issue_date: issueDate,
+            due_date: dueDate,
+            billing_period: label,
+            billing_period_start: period.start,
+            updated_at: now().toISOString()
+        };
+        if (open) patch.status = dueDate < today ? 'overdue' : 'pending';
+        if (schedule) {
+            patch.notes = templates.renderNotes({
+                invoice: { ...invoice, ...patch }, schedule, client: invoice.clients,
+                instructions: paymentInstructions(schedule), proofEmail: proofEmail()
+            });
+        }
+        const updated = await repo.updateInvoice(invoice.id, patch);
+        if (invoice.billing_period && invoice.billing_period !== label) await repo.relabelInvoiceItems(invoice.id, invoice.billing_period, label);
+        if (nextRun && schedule) await repo.updateSchedule(schedule.id, { next_run_date: nextRun, updated_at: now().toISOString() });
+
+        let email = null;
+        if (input.send_email !== false) {
+            email = await deliverInvoice(invoice.id, {
+                correction: {
+                    key: String(now().getTime()),
+                    reason: String(input.reason || '').trim().slice(0, 400)
+                        || `The billing period is ${label}, and payment is due ${templates.formatLongDate(dueDate)}.`
+                }
+            });
+        }
+        return { invoice: updated, nextRunDate: nextRun || schedule?.next_run_date || null, email };
+    }
+
     return {
         readinessProblems,
         paymentInstructions,
         generateForSchedule,
         deliverInvoice,
+        correctInvoice,
         processReminders,
         runDaily,
         recordPayment,

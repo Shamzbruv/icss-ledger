@@ -124,9 +124,12 @@ function amountRows(invoice) {
     return rows;
 }
 
-function invoiceEmail({ invoice, schedule, client, instructions, proofEmail }) {
+function invoiceEmail({ invoice, schedule, client, instructions, proofEmail, correction = null }) {
     const serviceName = schedule.label.replace(/\s*\(PLACEHOLDER.*\)$/i, '');
-    const subject = oneLine(`Invoice ${invoice.invoice_number} – ${serviceName} – due ${formatLongDate(invoice.due_date)}`);
+    const subject = oneLine(`${correction ? 'Corrected invoice' : 'Invoice'} ${invoice.invoice_number} – ${serviceName} – due ${formatLongDate(invoice.due_date)}`);
+    const correctionHtml = correction
+        ? `<p style="margin:0 0 12px;padding:10px 12px;border-left:4px solid #f59e0b;background:#fffbeb;"><strong>Correction:</strong> ${escapeHtml(correction.reason || 'Please use this invoice in place of the one sent earlier.')} Please disregard the earlier email.</p>`
+        : '';
     const method = schedule.payment_method;
     const feeLine = method === 'wire'
         ? '<p style="margin:0 0 12px;">Bank and wire fees are the sender\'s responsibility, so the net amount received should equal the invoice amount.</p>'
@@ -138,7 +141,7 @@ function invoiceEmail({ invoice, schedule, client, instructions, proofEmail }) {
         title: `Invoice ${invoice.invoice_number}`,
         preheader: `${formatCurrency(Number(invoice.total_amount), invoice.currency)} for ${invoice.billing_period}, due ${formatLongDate(invoice.due_date)}.`,
         body: `<p style="margin:0 0 12px;">Hello ${escapeHtml(client.name)},</p>
-<p style="margin:0 0 12px;">Thank you for your continued business. Your ${escapeHtml(serviceName)} invoice for <strong>${escapeHtml(invoice.billing_period)}</strong> is attached.</p>
+${correctionHtml}<p style="margin:0 0 12px;">Thank you for your continued business. Your ${escapeHtml(serviceName)} invoice for <strong>${escapeHtml(invoice.billing_period)}</strong> is attached.</p>
 ${summaryTable([
     ['Invoice number', invoice.invoice_number],
     ['Billing period', invoice.billing_period],
@@ -152,6 +155,7 @@ ${feeLine}${proofLine}
     });
     const text = [
         `Hello ${client.name},`, '',
+        ...(correction ? [`Correction: ${correction.reason || 'Please use this invoice in place of the one sent earlier.'} Please disregard the earlier email.`, ''] : []),
         `Your ${serviceName} invoice for ${invoice.billing_period} is attached.`, '',
         `Invoice number: ${invoice.invoice_number}`,
         ...amountRows(invoice).map(([l, v]) => `${l}: ${v}`),

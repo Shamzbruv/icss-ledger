@@ -165,6 +165,7 @@ function memoryRepo() {
             items.forEach(item => db.items.push({ ...item, invoice_id: invoice.id }));
             return { invoice: { ...invoice } };
         },
+        async relabelInvoiceItems(id, from, to) { db.items.filter(i => i.invoice_id === id).forEach(i => { i.description = i.description.split(from).join(to); }); },
         async updateInvoice(id, patch) { Object.assign(db.invoices.get(id), patch); return { ...db.invoices.get(id) }; },
         async getInvoice(id) { return withClient(db.invoices.get(id)); },
         async listOpenRecurringInvoices() { return [...db.invoices.values()].filter(i => i.recurring_schedule_id && ['UNPAID', 'PARTIAL'].includes(i.payment_status)).map(withClient); },
@@ -445,4 +446,38 @@ test('a plan newly added to the website is detected; prices are flagged, never o
     assert.equal(refreshUpdate.service_code, 'REFRESH');
     assert.deepEqual(result.delisted, ['Legacy Thing']);
     assert.ok(describeSync(result).some(line => /NOT changed/.test(line)));
+});
+
+test('correcting an invoice sent for the wrong period: fixes dates, label, items, schedule and emails a correction', async () => {
+    // Run now on Dec 15 billed January by mistake (schedule started on Jan 15).
+    const { repo, billing, sent, sid, clock } = setup({ today: '2026-12-15', schedule: { issue_day: 15, start_date: '2027-01-15', next_run_date: '2027-01-15' } });
+    const run = await billing.generateForSchedule(sid, { force: true });
+    assert.equal(run.billingPeriod, 'January 2027');
+    const invoice = [...repo.db.invoices.values()][0];
+    assert.equal(invoice.due_date, '2027-02-15');
+    assert.equal(repo.db.schedules.get(sid).next_run_date, '2027-02-15');
+    sent.length = 0;
+
+    const fixed = await billing.correctInvoice(invoice.id, {
+        issue_date: '2026-12-15', due_date: '2027-01-15', billing_period: 'December 2026 – January 2027', next_run_date: '2027-01-15'
+    });
+    const row = repo.db.invoices.get(invoice.id);
+    assert.equal(row.due_date, '2027-01-15');
+    assert.equal(row.billing_period, 'December 2026 – January 2027');
+    assert.equal(row.billing_period_start, '2026-12-01');
+    assert.match(row.notes, /January 15, 2027/);
+    assert.equal(repo.db.items.find(i => i.invoice_id === invoice.id).description, 'Content Refresh plan – December 2026 – January 2027');
+    assert.equal(repo.db.schedules.get(sid).next_run_date, '2027-01-15');
+    assert.equal(fixed.email.status, 'sent');
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].subject, /^Corrected invoice .* due January 15, 2027$/);
+
+    // January 15 now bills the next period instead of being skipped as a duplicate.
+    clock.today = '2027-01-15';
+    const next = await billing.runDaily();
+    assert.equal(next.created.length, 1);
+    assert.equal(repo.db.invoices.size, 2);
+
+    await assert.rejects(billing.correctInvoice(invoice.id, { issue_date: '2027-01-15', due_date: '2027-02-15' }), /already covers that period/);
+    await assert.rejects(billing.correctInvoice(invoice.id, { issue_date: '2026-12-15', due_date: '2026-12-01' }), /due date/);
 });

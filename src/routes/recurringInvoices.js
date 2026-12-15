@@ -250,6 +250,13 @@ module.exports = function recurringInvoicesRoutes({ billing, repo, env = process
         } catch (error) { send(res, error); }
     });
 
+    router.post('/invoices/:id/correct', async (req, res) => {
+        try {
+            if (!UUID.test(req.params.id)) return res.status(400).json({ error: 'Invalid invoice id' });
+            res.json(await billing.correctInvoice(req.params.id, req.body || {}));
+        } catch (error) { send(res, error); }
+    });
+
     router.post('/invoices/:id/reminders', async (req, res) => {
         try {
             const invoice = await repo.getInvoice(req.params.id);

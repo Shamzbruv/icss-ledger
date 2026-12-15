@@ -35,7 +35,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="/js/config.js?v=restore-20261029"></script>
     <script type="module" src="/js/layout.js?v=20261215-recurring"></script>
-    <script type="module" src="/js/recurring-invoices.js?v=20261215"></script>
+    <script type="module" src="/js/recurring-invoices.js?v=20261215-correct"></script>
     <link rel="stylesheet" href="/css/light-theme.css?v=20261215">
 </head>
 <body>
@@ -153,6 +153,25 @@
             <label><input type="checkbox" name="send_receipt" checked> Email the client a receipt</label>
             <p id="paymentResult" class="d-none" role="status"></p>
             <div class="ri-toolbar mt-3"><button type="submit" class="btn btn-primary">Save payment</button><button type="button" class="btn btn-secondary" data-close>Close</button></div>
+        </form>
+    </div>
+</div>
+
+<!-- Correct invoice -->
+<div id="correctModal" class="modal-overlay d-none" role="dialog" aria-modal="true" aria-labelledby="correctTitle">
+    <div class="modal-content card">
+        <div class="modal-header"><h3 id="correctTitle">Correct invoice</h3><button type="button" class="btn btn-sm btn-outline-light" data-close>✕</button></div>
+        <form id="correctForm" class="modal-body">
+            <input type="hidden" name="invoice_id">
+            <p class="ri-muted" id="correctSummary"></p>
+            <div class="mb-3"><label for="cf-period">Billing period (as shown to the client)</label><input id="cf-period" name="billing_period" class="form-control" maxlength="80" required></div>
+            <div class="mb-3"><label for="cf-issue">Issue date</label><input id="cf-issue" name="issue_date" type="date" class="form-control" required></div>
+            <div class="mb-3"><label for="cf-due">Due date</label><input id="cf-due" name="due_date" type="date" class="form-control" required></div>
+            <div class="mb-3"><label for="cf-next">Schedule's next invoice date</label><input id="cf-next" name="next_run_date" type="date" class="form-control"><small class="ri-muted">When the next period should be billed, so nothing is skipped or billed twice.</small></div>
+            <div class="mb-3"><label for="cf-reason">Note to the client (optional)</label><input id="cf-reason" name="reason" class="form-control" maxlength="400" placeholder="e.g. This invoice covers December 2026 – January 2027 and is due January 15, 2027."></div>
+            <label><input type="checkbox" name="send_email" checked> Email the corrected invoice to the client</label>
+            <p id="correctResult" class="d-none" role="status"></p>
+            <div class="ri-toolbar mt-3"><button type="submit" class="btn btn-primary">Save correction</button><button type="button" class="btn btn-secondary" data-close>Close</button></div>
         </form>
     </div>
 </div>

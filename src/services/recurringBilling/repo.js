@@ -108,6 +108,18 @@ function createSupabaseRepo(supabase) {
             return data;
         },
 
+        /** Swap one billing-period label for another in an invoice's line items. */
+        async relabelInvoiceItems(invoiceId, fromLabel, toLabel) {
+            const { data: items, error } = await supabase.from('invoice_items').select('id, description').eq('invoice_id', invoiceId);
+            throwIf(error, 'Could not load invoice items');
+            for (const item of items || []) {
+                if (!fromLabel || !String(item.description || '').includes(fromLabel)) continue;
+                const { error: updateError } = await supabase.from('invoice_items')
+                    .update({ description: item.description.split(fromLabel).join(toLabel) }).eq('id', item.id);
+                throwIf(updateError, 'Could not update invoice item');
+            }
+        },
+
         async getInvoice(id) {
             const { data, error } = await supabase.from('invoices')
                 .select('*, clients(*), invoice_items(*)').eq('id', id).maybeSingle();

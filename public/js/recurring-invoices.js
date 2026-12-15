@@ -92,6 +92,7 @@ function renderInvoices() {
             <td data-label="Status"><div class="cell-content"><span class="badge ${badge}">${esc(label)}</span>${inv.payment_status === 'PARTIAL' ? '<br><small class="ri-muted">short</small>' : ''}${inv.reminders_paused ? '<br><small class="ri-muted">reminders paused</small>' : ''}</div></td>
             <td data-label="Actions"><div class="cell-content ri-actions">
                 ${open ? `<button class="btn btn-sm btn-primary" data-inv="pay" data-id="${inv.id}">Record payment</button>` : ''}
+                ${inv.payment_status !== 'PAID' ? `<button class="btn btn-sm btn-outline-light" data-inv="correct" data-id="${inv.id}">Correct</button>` : ''}
                 <button class="btn btn-sm btn-outline-light" data-inv="history" data-id="${inv.id}">History</button>
                 ${open ? `<button class="btn btn-sm btn-outline-light" data-inv="reminders" data-id="${inv.id}" data-paused="${inv.reminders_paused}">${inv.reminders_paused ? 'Resume reminders' : 'Pause reminders'}</button>` : ''}
                 <button class="btn btn-sm btn-outline-light" data-inv="pdf" data-id="${inv.id}">PDF</button>
@@ -253,6 +254,7 @@ document.addEventListener('click', async event => {
             }
             case 'pay': openPaymentForm(invoices.find(i => i.id === id)); break;
             case 'history': openHistory(id); break;
+            case 'correct': openCorrectForm(invoices.find(i => i.id === id)); break;
             case 'reminders': {
                 await api(`/api/recurring-invoices/invoices/${id}/reminders`, { method: 'POST', body: { paused: button.dataset.paused !== 'true' } });
                 loadAll();
@@ -301,6 +303,43 @@ $('dryRunBtn').addEventListener('click', async () => {
             ${list('Warnings', r.warnings, w => w)}${list('Errors', r.errors, e => e)}
             ${!r.previews.length && !r.reminders.length && !r.overdue.length && !r.warnings.length ? 'Nothing is due today.' : ''}`, r.errors.length ? 'err' : 'ok');
     } catch (error) { flash(esc(error.message), 'err'); }
+});
+
+// ---------------------------------------------------------------- corrections
+const correctForm = $('correctForm');
+function openCorrectForm(invoice) {
+    const schedule = schedules.find(s => s.id === invoice.recurring_schedule_id);
+    correctForm.reset();
+    correctForm.invoice_id.value = invoice.id;
+    correctForm.billing_period.value = invoice.billing_period || '';
+    correctForm.issue_date.value = String(invoice.issue_date || '').slice(0, 10);
+    correctForm.due_date.value = String(invoice.due_date || '').slice(0, 10);
+    correctForm.next_run_date.value = schedule?.next_run_date || '';
+    $('correctSummary').textContent = `${invoice.invoice_number} · ${invoice.clients?.name || ''} · ${money(invoice.total_amount, invoice.currency)} (amount is not changed)`;
+    $('correctResult').classList.add('d-none');
+    openModal('correctModal');
+}
+correctForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(correctForm).entries());
+    data.send_email = correctForm.send_email.checked;
+    if (!data.next_run_date) delete data.next_run_date;
+    const result = $('correctResult');
+    const button = correctForm.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+        const r = await api(`/api/recurring-invoices/invoices/${data.invoice_id}/correct`, { method: 'POST', body: data });
+        const email = r.email;
+        result.className = `ri-alert ${!email || email.status === 'sent' ? 'ok' : 'warn'}`;
+        result.innerHTML = `Saved: ${esc(r.invoice.billing_period)}, due ${esc(longDate(r.invoice.due_date))}. Next invoice date: ${esc(longDate(r.nextRunDate))}.`
+            + (email ? `<br>Corrected email: <strong>${esc(email.status)}</strong>${email.to ? ` to ${esc(email.to.join(', '))}` : ''}${email.error ? ` — ${esc(email.error)}` : ''}` : '');
+        loadAll();
+    } catch (error) {
+        result.className = 'ri-alert err';
+        result.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
 });
 
 // ---------------------------------------------------------------- payments + history
