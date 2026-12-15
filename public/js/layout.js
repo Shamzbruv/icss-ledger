@@ -23,8 +23,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const sidebarStyle = document.createElement('link');
     sidebarStyle.rel = 'stylesheet';
-    sidebarStyle.href = '/css/command-sidebar.css?v=20261118';
+    sidebarStyle.href = '/css/command-sidebar.css?v=20261215-light';
     document.head.appendChild(sidebarStyle);
+    // Keep the light theme layer last so it wins over the sidebar styles.
+    const lightTheme = document.querySelector('link[href*="light-theme.css"]') || Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/css/light-theme.css?v=20261215' });
+    document.head.appendChild(lightTheme);
 
     const component = `
     <header id="commandSidebar">

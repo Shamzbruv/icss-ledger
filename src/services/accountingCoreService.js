@@ -6,6 +6,7 @@
 
 const supabase = require('../db');
 const crypto = require('crypto');
+const { toLedgerDate } = require('./invoiceLedgerSync');
 
 // ============================================================================
 // CHART OF ACCOUNTS
@@ -58,11 +59,13 @@ async function getAccount(companyId, accountCode) {
  */
 async function postJournalEntry(entry) {
     const {
-        companyId, entryDate, description, sourceType, sourceId, sourceEventVersion,
+        companyId, description, sourceType, sourceId, sourceEventVersion,
         accountingEventId, reference, reportRunId,
         isReversal = false, reversesEntryId = null,
         isPostCloseAdjustment = false, lines
     } = entry;
+    // Invoices store timestamps (e.g. 2026-11-03T18:59:42Z); the ledger needs the Jamaica calendar date.
+    const entryDate = toLedgerDate(entry.entryDate, entry.entryDate);
 
     if (!lines || lines.length < 2) {
         throw new Error('Journal entry must have at least 2 lines (debit and credit).');
@@ -237,7 +240,7 @@ async function reversalEntry(originalEntryId, reason, companyId) {
     // Post the reversal entry
     const reversalJE = await postJournalEntry({
         companyId,
-        entryDate: new Date().toISOString().split('T')[0],
+        entryDate: toLedgerDate(new Date().toISOString()),
         description: `REVERSAL: ${original.narration} | Reason: ${reason}`,
         sourceType: original.source_type,
         sourceId: original.source_id || '00000000-0000-0000-0000-000000000000',

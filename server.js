@@ -2925,23 +2925,42 @@ router.get('/api/accounting/dashboard/trends', async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Invoice ↔ ledger reconciliation: read-only audit of every invoice against its journals.
 router.get('/api/accounting/integrity/invoices', async (req, res) => {
     try {
         const companyId = await resolveCompanyId(req);
-        const { inspectInvoiceLedger } = require('./src/services/invoiceLedgerIntegrityService');
-        res.json(await inspectInvoiceLedger(companyId));
+        const { defaultLedgerSync } = require('./src/services/invoiceLedgerSync');
+        res.json(await defaultLedgerSync().audit(companyId));
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Post the adjusting journals that bring the ledger in line with the invoices.
+// Body: { dryRun?: boolean, invoiceIds?: string[] }. Dry run returns the plan only.
 router.post('/api/accounting/integrity/invoices/repair', async (req, res) => {
     try {
         const companyId = await resolveCompanyId(req);
-        const { repairInvoiceLedger } = require('./src/services/invoiceLedgerIntegrityService');
-        res.json(await repairInvoiceLedger(companyId));
+        const { defaultLedgerSync } = require('./src/services/invoiceLedgerSync');
+        const invoiceIds = Array.isArray(req.body?.invoiceIds) && req.body.invoiceIds.length ? req.body.invoiceIds.map(String) : null;
+        const result = await defaultLedgerSync().sync(companyId, { dryRun: req.body?.dryRun === true, invoiceIds });
+        res.status(result.errors.length ? 207 : 200).json(result);
     } catch (err) {
-        console.error('Invoice ledger repair failed:', err);
+        console.error('Invoice ledger sync failed:', err);
         res.status(500).json({ error: err.message });
     }
+});
+
+// Put a failed accounting event back in the queue (e.g. an expense that failed before a fix was deployed).
+router.post('/api/accounting/outbox/:id/retry', async (req, res) => {
+    try {
+        const companyId = await resolveCompanyId(req);
+        const { data, error } = await supabase.from('outbox_events')
+            .update({ publish_status: 'pending', attempt_count: 0 })
+            .eq('id', req.params.id).eq('company_id', companyId).eq('publish_status', 'failed')
+            .select('id').maybeSingle();
+        if (error) throw error;
+        if (!data) return res.status(404).json({ error: 'No failed event with that id.' });
+        res.json({ success: true });
+    } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // PUT /api/accounting/settings

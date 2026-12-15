@@ -100,6 +100,10 @@ async function projectAccountingEvent(event) {
         const gctRegistered = settings ? settings.gct_registered : false;
         const invoiceCurrency = settings ? settings.invoice_currency : 'USD';
 
+        if (INVOICE_SYNC_EVENTS.has(event.event_type) && String(event.source_type || 'INVOICE').toUpperCase() === 'INVOICE') {
+            return await syncInvoiceFromEvent(event);
+        }
+
         switch (event.event_type) {
             case 'INVOICE_CREATED':
                 journalEntry = await postInvoiceCreated(event, fxRate, gctRegistered, invoiceCurrency);
@@ -154,6 +158,31 @@ async function projectAccountingEvent(event) {
         console.error(`❌ Event projection failed [${event.event_type}/${event.source_id}]: ${err.message}`);
         throw err;
     }
+}
+
+// ============================================================================
+// INVOICE EVENTS → LEDGER SYNC
+// Every invoice event (created, edited, paid, payment removed, deleted) is
+// handled the same way: compare the invoice as it is now with what the ledger
+// holds for it and post the difference. This is what keeps an edit that marks
+// an invoice PAID from leaving A/R open, and it cannot double-post.
+// ============================================================================
+
+const INVOICE_SYNC_EVENTS = new Set(['INVOICE_CREATED', 'INVOICE_UPDATED', 'PAYMENT_APPLIED', 'PAYMENT_REVERSED', 'INVOICE_VOIDED']);
+
+async function syncInvoiceFromEvent(event) {
+    const { defaultLedgerSync } = require('./invoiceLedgerSync');
+    const payload = event.payload || {};
+    const invoiceId = event.source_id || payload.id;
+    if (!invoiceId) throw new Error('Invoice event has no invoice id.');
+    const isPayment = event.event_type === 'PAYMENT_APPLIED';
+    const result = await defaultLedgerSync().sync(event.company_id, {
+        invoiceIds: [invoiceId],
+        hints: { [invoiceId]: isPayment ? { paymentDate: payload.payment_date || payload.paid_at || null, paymentMethod: payload.payment_method || null } : {} },
+        deletedSnapshots: { [invoiceId]: payload }
+    });
+    if (result.errors.length) throw new Error(result.errors.map(item => `${item.invoiceNumber}: ${item.error}`).join('; '));
+    return result.posted.length ? result.posted[result.posted.length - 1] : null;
 }
 
 // ============================================================================

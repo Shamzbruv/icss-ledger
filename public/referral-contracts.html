@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Referral Contracts | ICSS Command Center</title>
-    <link rel="stylesheet" href="css/style.css?v=20261101-app">
+    <link rel="stylesheet" href="css/style.css?v=20261215-light">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:wght@500;600;700&display=swap" rel="stylesheet">
@@ -21,7 +21,7 @@
             position: relative;
             overflow: hidden;
             margin-bottom: 24px;
-            border: 1px solid rgba(255,255,255,.08);
+            border: 1px solid rgba(15, 23, 42, 0.082);
             border-radius: 22px;
             padding: 26px 28px;
             background:
@@ -31,20 +31,20 @@
         }
         .rf-kicker {
             display: inline-flex; align-items: center; gap: 8px;
-            color: #72dec9; font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+            color: #0f766e; font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
         }
         .rf-hero h1 {
-            max-width: 760px; margin: 10px 0 6px; color: #fff;
+            max-width: 760px; margin: 10px 0 6px; color: var(--text-strong);
             font-family: "Source Serif 4", Georgia, serif; font-size: clamp(1.7rem, 3.4vw, 2.6rem); letter-spacing: -.03em;
         }
-        .rf-hero p { max-width: 780px; margin: 0; color: #aebbd0; line-height: 1.6; font-size: .92rem; }
+        .rf-hero p { max-width: 780px; margin: 0; color: #475569; line-height: 1.6; font-size: .92rem; }
         .rf-hero-actions { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
 
         .stat-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; text-align: center; }
         .stat-value { font-size: 2rem; font-weight: 700; color: var(--primary-color); }
         .stat-label { color: var(--text-muted); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; }
 
-        .status-draft { color: #A0A0A0; font-weight: bold; }
+        .status-draft { color: #64748b; font-weight: bold; }
         .status-sent, .status-viewed { color: #ffa502; font-weight: bold; }
         .status-signed { color: #2ed573; font-weight: bold; }
         .status-void { color: #ff4757; font-weight: bold; }
@@ -79,24 +79,25 @@
         .rf-highlight {
             border:1px solid rgba(18,156,134,.28); border-radius:14px; padding:14px; background:var(--rf-teal-soft);
         }
-        .rf-highlight strong { display:block; color:#7ee1cf; font-size:.78rem; }
-        .rf-highlight p { margin:5px 0 0; color:#aab8c9; font-size:.8rem; line-height:1.55; }
+        .rf-highlight strong { display:block; color:#0f766e; font-size:.78rem; }
+        .rf-highlight p { margin:5px 0 0; color:#475569; font-size:.8rem; line-height:1.55; }
         .rf-highlight .rf-tier { color: #e8eef7; font-weight: 600; }
 
         .rf-pill {
             display:inline-block; border-radius:999px; padding:2px 9px; font-size:.72rem; font-weight:700;
-            background: var(--rf-teal-soft); color:#7ee1cf; white-space: nowrap;
+            background: var(--rf-teal-soft); color:#0f766e; white-space: nowrap;
         }
     </style>
 
-    <meta name="theme-color" content="#0b2447">
+    <meta name="theme-color" content="#f5f7fb">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="ICSS">
     <link rel="manifest" href="/command-center.webmanifest">
     <link rel="apple-touch-icon" href="/assets/app-icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="/css/pwa.css?v=20261101">
+    <link rel="stylesheet" href="/css/pwa.css?v=20261215-light">
     <script defer src="/js/pwa.js?v=20261101"></script>
+    <link rel="stylesheet" href="/css/light-theme.css?v=20261215">
 </head>
 
 <body>

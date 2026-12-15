@@ -8,6 +8,38 @@ const supabase = require('../db');
 const { projectAccountingEvent } = require('./postingRulesService');
 
 let pollingInterval = null;
+let sweepInterval = null;
+let sweepRunning = false;
+
+/**
+ * Hourly safety net: bring every invoice and the ledger into agreement, so an
+ * event that failed (or was never emitted) cannot leave the books out of step.
+ * Turn off with LEDGER_AUTO_SYNC=off.
+ */
+async function sweepInvoiceLedger() {
+    if (sweepRunning || String(process.env.LEDGER_AUTO_SYNC || 'on').toLowerCase() === 'off') return null;
+    sweepRunning = true;
+    try {
+        const { defaultLedgerSync } = require('./invoiceLedgerSync');
+        const { data: companies, error } = await supabase.from('companies').select('id');
+        if (error) throw new Error(error.message);
+        const results = [];
+        for (const company of companies || []) {
+            const result = await defaultLedgerSync().sync(company.id);
+            if (result.posted.length || result.errors.length || result.resolvedEvents) {
+                console.log(`[LEDGER SYNC] ${result.posted.length} adjustment(s) posted, ${result.errors.length} error(s), ${result.resolvedEvents} failed event(s) resolved.`);
+            }
+            result.errors.forEach(item => console.error(`[LEDGER SYNC] ${item.invoiceNumber}: ${item.error}`));
+            results.push(result);
+        }
+        return results;
+    } catch (err) {
+        console.error('[LEDGER SYNC] Sweep failed:', err.message);
+        return null;
+    } finally {
+        sweepRunning = false;
+    }
+}
 
 async function processOutbox() {
     try {
@@ -79,14 +111,19 @@ function startPolling(intervalMs = 5000) {
     if (pollingInterval) return;
     console.log(`[OUTBOX] Started projection polling worker every ${intervalMs}ms`);
     pollingInterval = setInterval(processOutbox, intervalMs);
+    if (!sweepInterval) {
+        sweepInterval = setInterval(sweepInvoiceLedger, 60 * 60 * 1000);
+        setTimeout(sweepInvoiceLedger, 2 * 60 * 1000); // first pass shortly after boot
+    }
 }
 
 function stopPolling() {
     if (pollingInterval) {
         clearInterval(pollingInterval);
         pollingInterval = null;
+        if (sweepInterval) { clearInterval(sweepInterval); sweepInterval = null; }
         console.log(`[OUTBOX] Stopped projection polling worker`);
     }
 }
 
-module.exports = { startPolling, stopPolling, processOutbox };
+module.exports = { startPolling, stopPolling, processOutbox, sweepInvoiceLedger };

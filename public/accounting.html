@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Accounting & Tax | ICSS Command Center</title>
-    <link rel="stylesheet" href="css/style.css?v=20261101-app">
-    <link rel="stylesheet" href="css/accounting.css">
+    <link rel="stylesheet" href="css/style.css?v=20261215-light">
+    <link rel="stylesheet" href="css/accounting.css?v=20261215-light">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -17,14 +17,15 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <meta name="theme-color" content="#0b2447">
+    <meta name="theme-color" content="#f5f7fb">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="ICSS">
     <link rel="manifest" href="/command-center.webmanifest">
     <link rel="apple-touch-icon" href="/assets/app-icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="/css/pwa.css?v=20261101">
+    <link rel="stylesheet" href="/css/pwa.css?v=20261215-light">
     <script defer src="/js/pwa.js?v=20261101"></script>
+    <link rel="stylesheet" href="/css/light-theme.css?v=20261215">
 </head>
 
 <body>
@@ -117,12 +118,20 @@
             </div>
 
             <div id="ledgerIntegrityCard" class="integrity-card mt-4">
-                <div class="integrity-icon"><i class="fas fa-shield-halved"></i></div>
-                <div class="integrity-copy">
-                    <strong id="integrityTitle">Checking invoice ledger integrity…</strong>
-                    <span id="integrityDetail">Looking for orphaned, duplicate, or incorrectly converted invoice postings.</span>
+                <div class="integrity-head">
+                    <div class="integrity-icon"><i class="fas fa-scale-balanced"></i></div>
+                    <div class="integrity-copy">
+                        <strong id="integrityTitle">Checking invoices against the ledger…</strong>
+                        <span id="integrityDetail">Comparing what every invoice billed and collected with what the books hold.</span>
+                    </div>
+                    <div class="integrity-actions">
+                        <button id="btnReviewLedgerSync" class="btn btn-outline-primary btn-sm d-none" onclick="window.accountingJS.toggleLedgerSyncDetail()"><i class="fas fa-list-check"></i> Review fixes</button>
+                        <button id="btnRepairInvoiceLedger" class="btn btn-primary btn-sm d-none" onclick="window.accountingJS.repairInvoiceLedger()"><i class="fas fa-rotate"></i> Sync ledger</button>
+                        <button class="btn btn-light btn-sm" title="Re-check" onclick="window.accountingJS.loadInvoiceLedgerIntegrity()"><i class="fas fa-arrows-rotate"></i></button>
+                    </div>
                 </div>
-                <button id="btnRepairInvoiceLedger" class="btn btn-warning d-none" onclick="window.accountingJS.repairInvoiceLedger()"><i class="fas fa-wand-magic-sparkles"></i> Repair ledger</button>
+                <div class="integrity-stats" id="integrityStats"></div>
+                <div id="ledgerSyncDetail" class="integrity-detail d-none"></div>
             </div>
 
             <div class="finance-visual-grid mt-4">

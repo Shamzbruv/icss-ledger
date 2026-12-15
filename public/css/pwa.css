@@ -10,7 +10,7 @@
 .header-install:focus-visible,.app-install-dialog button:focus-visible{outline:2px solid #68d8ff;outline-offset:4px}
 .app-install-dialog{width:min(92vw,420px);padding:28px;border:1px solid #285c7d;border-radius:20px;background:#111f33;color:#f3f8ff;box-shadow:0 24px 80px #0009;font:16px/1.6 Inter,system-ui,sans-serif}
 .app-install-dialog::backdrop{background:#030a17c9;backdrop-filter:blur(5px)}
-.app-install-dialog h2{font-size:1.35rem;line-height:1.3;margin:0 0 12px;color:#fff}
+.app-install-dialog h2{font-size:1.35rem;line-height:1.3;margin:0 0 12px;color: var(--text-strong)}
 .app-install-dialog p{color:#bccde1;margin:0 0 20px}
 .app-install-dialog button{min-height:44px;padding:10px 20px;border:0;border-radius:10px;background:#00aeef;color:#061e30;font:700 14px Inter,system-ui,sans-serif;cursor:pointer}
 html.is-standalone body{min-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}

@@ -466,7 +466,7 @@ function createRecurringBillingService(deps) {
         try {
             await repo.queueInvoiceEvent({
                 invoice: updated, eventType: 'PAYMENT_APPLIED',
-                payload: { ...updated, client_name: invoice.clients?.name || 'Client', payment_method: method === 'cash' ? 'cash' : 'bank', amount_paid_this_payment: amount }
+                payload: { ...updated, client_name: invoice.clients?.name || 'Client', payment_method: method === 'cash' ? 'cash' : 'bank', amount_paid_this_payment: amount, payment_date: `${dateReceived}T12:00:00-05:00` }
             });
         } catch (error) { warnings.push(`Accounting event could not be queued: ${error.message}`); }
 

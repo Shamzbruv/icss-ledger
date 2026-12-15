@@ -158,9 +158,9 @@ async function loadFinancialVisuals() {
             data: {
                 labels: data.periods.map(period => period.label),
                 datasets: [
-                    { label: 'Revenue', data: data.periods.map(period => period.revenue), borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,.12)', fill: true, tension: .38, borderWidth: 2 },
-                    { label: 'Expenses', data: data.periods.map(period => period.expenses), borderColor: '#fb7185', backgroundColor: 'transparent', tension: .38, borderWidth: 2 },
-                    { label: 'Profit', data: data.periods.map(period => period.profit), borderColor: '#a3e635', backgroundColor: 'transparent', tension: .38, borderWidth: 2 }
+                    { label: 'Revenue', data: data.periods.map(period => period.revenue), borderColor: '#0891b2', backgroundColor: 'rgba(34,211,238,.12)', fill: true, tension: .38, borderWidth: 2 },
+                    { label: 'Expenses', data: data.periods.map(period => period.expenses), borderColor: '#e11d48', backgroundColor: 'transparent', tension: .38, borderWidth: 2 },
+                    { label: 'Profit', data: data.periods.map(period => period.profit), borderColor: '#4d7c0f', backgroundColor: 'transparent', tension: .38, borderWidth: 2 }
                 ]
             },
             options: financialChartOptions()
@@ -172,8 +172,8 @@ async function loadFinancialVisuals() {
         if (currencyMixChartInstance) currencyMixChartInstance.destroy();
         currencyMixChartInstance = new Chart(currencyCanvas, {
             type: 'doughnut',
-            data: { labels: ['JMD invoices', 'USD invoices'], datasets: [{ data: [data.currencyCounts.JMD, data.currencyCounts.USD], backgroundColor: ['#22d3ee', '#8b5cf6'], borderColor: '#1e1e24', borderWidth: 5, hoverOffset: 8 }] },
-            options: { responsive: true, maintainAspectRatio: false, cutout: '72%', plugins: { legend: { position: 'bottom', labels: { color: '#a9b7ca', padding: 18, usePointStyle: true } } } }
+            data: { labels: ['JMD invoices', 'USD invoices'], datasets: [{ data: [data.currencyCounts.JMD, data.currencyCounts.USD], backgroundColor: ['#0891b2', '#8b5cf6'], borderColor: '#ffffff', borderWidth: 5, hoverOffset: 8 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '72%', plugins: { legend: { position: 'bottom', labels: { color: '#475569', padding: 18, usePointStyle: true } } } }
         });
     }
 
@@ -197,51 +197,113 @@ function financialChartOptions() {
         responsive: true,
         maintainAspectRatio: false,
         interaction: { intersect: false, mode: 'index' },
-        plugins: { legend: { labels: { color: '#a9b7ca', usePointStyle: true, padding: 18 } }, tooltip: { backgroundColor: '#0b1220', padding: 12, callbacks: { label: context => `${context.dataset.label}: ${new Intl.NumberFormat('en-JM', { style: 'currency', currency: 'JMD' }).format(context.parsed.y)}` } } },
-        scales: { x: { grid: { display: false }, ticks: { color: '#8090a7' } }, y: { grid: { color: 'rgba(255,255,255,.055)' }, ticks: { color: '#8090a7', callback: value => new Intl.NumberFormat('en', { notation: 'compact' }).format(value) } } }
+        plugins: { legend: { labels: { color: '#475569', usePointStyle: true, padding: 18 } }, tooltip: { backgroundColor: '#0f172a', padding: 12, callbacks: { label: context => `${context.dataset.label}: ${new Intl.NumberFormat('en-JM', { style: 'currency', currency: 'JMD' }).format(context.parsed.y)}` } } },
+        scales: { x: { grid: { display: false }, ticks: { color: '#64748b' } }, y: { grid: { color: 'rgba(15, 23, 42, 0.06)' }, ticks: { color: '#64748b', callback: value => new Intl.NumberFormat('en', { notation: 'compact' }).format(value) } } }
     };
 }
 
+let ledgerAudit = null;
+const jmd = value => new Intl.NumberFormat('en-JM', { style: 'currency', currency: 'JMD' }).format(Number(value || 0));
+const SYNC_LABELS = {
+    revenue: 'Book revenue', revenue_reduction: 'Reduce revenue', payment: 'Record payment',
+    payment_reversal: 'Reverse payment', deposit_applied: 'Apply deposit'
+};
+
 async function loadInvoiceLedgerIntegrity() {
-    const response = await apiFetch(`/api/accounting/integrity/invoices?company_id=${currentCompanyId}`);
-    const audit = await response.json();
     const card = document.getElementById('ledgerIntegrityCard');
     if (!card) return;
+    const response = await apiFetch(`/api/accounting/integrity/invoices?company_id=${currentCompanyId}`);
+    const audit = await response.json();
     if (!response.ok) {
         card.classList.add('integrity-warning');
-        document.getElementById('integrityTitle').textContent = 'Integrity check unavailable';
-        document.getElementById('integrityDetail').textContent = audit.error || 'The ledger could not be audited.';
+        document.getElementById('integrityTitle').textContent = 'Reconciliation unavailable';
+        document.getElementById('integrityDetail').textContent = audit.error || 'The ledger could not be checked.';
         return;
     }
-    const hasIssues = audit.issueCount > 0;
-    const hasRepairableIssues = audit.repairableIssueCount > 0;
-    card.classList.toggle('integrity-warning', hasIssues);
-    card.classList.toggle('integrity-ok', !hasIssues);
-    document.getElementById('integrityTitle').textContent = hasIssues ? `${audit.issueCount} invoice ledger issue${audit.issueCount === 1 ? '' : 's'} found` : 'Invoice ledger is balanced and traceable';
-    document.getElementById('integrityDetail').textContent = hasIssues
-        ? `${audit.repairableIssueCount} safe automatic correction${audit.repairableIssueCount === 1 ? '' : 's'}; ${audit.manualReviewIssueCount} historical item${audit.manualReviewIssueCount === 1 ? '' : 's'} require evidence review.`
-        : `${audit.invoiceCount} invoices and ${audit.activeInvoiceJournalCount} active postings checked.`;
-    document.getElementById('btnRepairInvoiceLedger').classList.toggle('d-none', !hasRepairableIssues);
+    ledgerAudit = audit;
+    const needsWork = audit.outOfSyncCount > 0;
+    const failed = audit.failedEvents.length;
+    card.classList.toggle('integrity-warning', needsWork);
+    card.classList.toggle('integrity-ok', !needsWork);
+    document.getElementById('integrityTitle').textContent = needsWork
+        ? `${audit.outOfSyncCount} of ${audit.invoiceCount} invoices are out of step with the ledger`
+        : `All ${audit.invoiceCount} invoices match the ledger`;
+    document.getElementById('integrityDetail').textContent = needsWork
+        ? `${audit.adjustmentCount} adjusting journal${audit.adjustmentCount === 1 ? '' : 's'} will bring the books in line. Nothing is deleted; every fix is a labelled journal.`
+        : `Billed, collected and A/R agree for every invoice. Checked ${new Date(audit.checkedAt).toLocaleTimeString()}.`;
+    const t = audit.totals;
+    document.getElementById('integrityStats').innerHTML = `
+        <div><span>A/R per invoices</span><strong>${jmd(t.arPerInvoices)}</strong></div>
+        <div><span>A/R in ledger (1100)</span><strong class="${Math.abs(t.arPerLedger - t.arPerLedgerAfterSync) > 0.01 ? 'text-warning-strong' : ''}">${jmd(t.arPerLedger)}</strong></div>
+        <div><span>A/R from manual entries</span><strong>${jmd(t.arNotTiedToInvoices)}</strong></div>
+        <div><span>Failed postings</span><strong class="${failed ? 'text-warning-strong' : ''}">${failed}</strong></div>`;
+    document.getElementById('btnRepairInvoiceLedger').classList.toggle('d-none', !needsWork);
+    document.getElementById('btnReviewLedgerSync').classList.toggle('d-none', !needsWork && !failed && !audit.orphans.length);
+    renderLedgerSyncDetail();
+}
+
+function renderLedgerSyncDetail() {
+    const box = document.getElementById('ledgerSyncDetail');
+    if (!box || !ledgerAudit) return;
+    const a = ledgerAudit;
+    const rows = a.outOfSync.flatMap(plan => plan.actions.map((action, index) => `
+        <tr>
+            <td data-label="Invoice">${index === 0 ? `<strong>${escapeAccountingHtml(plan.invoiceNumber)}</strong><div class="text-muted small">${escapeAccountingHtml(plan.clientName || '')}</div>` : ''}</td>
+            <td data-label="Invoice says">${index === 0 ? `${escapeAccountingHtml(plan.paymentStatus)} · ${formatInvoiceCurrency(plan.total, plan.currency)}<div class="text-muted small">paid ${formatInvoiceCurrency(plan.amountPaid, plan.currency)}${plan.currency === 'USD' ? ` · @ ${plan.rate}` : ''}</div>` : ''}</td>
+            <td data-label="Ledger holds">${index === 0 ? `billed ${jmd(plan.current.billed)}<div class="text-muted small">collected ${jmd(plan.current.collected)}</div>` : ''}</td>
+            <td data-label="Fix"><span class="badge ${action.kind.includes('reduction') || action.kind.includes('reversal') ? 'badge-warning' : 'badge-info'}">${SYNC_LABELS[action.kind] || action.kind}</span></td>
+            <td data-label="Amount" class="text-right">${jmd(action.amount)}</td>
+            <td data-label="Dated">${escapeAccountingHtml(action.date)}</td>
+        </tr>`)).join('');
+    const notes = [...a.outOfSync, ...a.notes].flatMap(item => (item.notes || []).map(note => `<li><strong>${escapeAccountingHtml(item.invoiceNumber)}:</strong> ${escapeAccountingHtml(note)}</li>`));
+    const failed = a.failedEvents.map(event => `<li>${escapeAccountingHtml(event.eventType)} · ${escapeAccountingHtml(event.reference || event.aggregateId)} · ${event.attempts} attempts
+        ${event.aggregateType === 'invoice' ? '<span class="text-muted">— cleared automatically by the sync</span>' : `<button class="btn btn-link btn-sm" onclick="window.accountingJS.retryOutboxEvent('${event.id}')">Retry</button>`}</li>`).join('');
+    const orphans = a.orphans.map(o => `<li>${escapeAccountingHtml(o.narration)} — A/R ${jmd(o.ar)}, revenue ${jmd(o.billed)}</li>`).join('');
+    box.innerHTML = `
+        ${rows ? `<div class="table-responsive"><table class="table table-mobile-cards table-compact">
+            <thead><tr><th>Invoice</th><th>Invoice says</th><th>Ledger holds</th><th>Fix</th><th class="text-right">Amount (JMD)</th><th>Dated</th></tr></thead>
+            <tbody>${rows}</tbody></table></div>` : ''}
+        ${notes.length ? `<div class="integrity-note"><strong>Worth a look</strong><ul>${notes.join('')}</ul></div>` : ''}
+        ${failed ? `<div class="integrity-note"><strong>Postings that failed</strong><ul>${failed}</ul></div>` : ''}
+        ${orphans ? `<div class="integrity-note"><strong>Ledger entries with no invoice behind them</strong><ul>${orphans}</ul></div>` : ''}
+        ${a.totals.arNotTiedToInvoices ? `<p class="text-muted small mb-0"><i class="fas fa-circle-info"></i> ${jmd(a.totals.arNotTiedToInvoices)} of A/R comes from manual journals (pre-system invoices). The sync leaves those alone; settle them with a journal entry when paid.</p>` : ''}`;
+}
+
+function toggleLedgerSyncDetail() {
+    document.getElementById('ledgerSyncDetail').classList.toggle('d-none');
 }
 
 async function repairInvoiceLedger() {
-    const confirmed = typeof showConfirm === 'function' ? await showConfirm('Create correcting journal entries for every invoice ledger issue found?', 'danger', 'Repair ledger') : confirm('Repair all detected invoice ledger issues?');
+    if (!ledgerAudit || !ledgerAudit.outOfSyncCount) return;
+    const message = `Post ${ledgerAudit.adjustmentCount} adjusting journal(s) so ${ledgerAudit.outOfSyncCount} invoice(s) match the ledger? Existing entries are not changed.`;
+    const confirmed = typeof showConfirm === 'function' ? await showConfirm(message, 'primary', 'Sync ledger') : confirm(message);
     if (!confirmed) return;
     const button = document.getElementById('btnRepairInvoiceLedger');
     button.disabled = true;
-    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Repairing…';
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing…';
     try {
-        const response = await apiFetch(`/api/accounting/integrity/invoices/repair?company_id=${currentCompanyId}`, { method: 'POST' });
+        const response = await apiFetch(`/api/accounting/integrity/invoices/repair?company_id=${currentCompanyId}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dryRun: false })
+        });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'Repair failed');
-        showToast(`Ledger repaired: ${result.reversedJournalCount} posting(s) corrected.`, 'success');
+        if (!response.ok && response.status !== 207) throw new Error(result.error || 'Sync failed');
+        if (result.errors?.length) showToast(`${result.posted.length} journal(s) posted; ${result.errors.length} invoice(s) could not be synced: ${result.errors[0].error}`, 'error');
+        else showToast(`Ledger synced: ${result.posted.length} adjusting journal(s) posted.`, 'success');
         await loadDashboard();
     } catch (error) {
         showToast(error.message, 'error');
     } finally {
         button.disabled = false;
-        button.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> Repair ledger';
+        button.innerHTML = '<i class="fas fa-rotate"></i> Sync ledger';
     }
+}
+
+async function retryOutboxEvent(id) {
+    const response = await apiFetch(`/api/accounting/outbox/${id}/retry?company_id=${currentCompanyId}`, { method: 'POST' });
+    const result = await response.json();
+    if (!response.ok) return showToast(result.error || 'Retry failed', 'error');
+    showToast('Posting queued again.', 'success');
+    setTimeout(loadInvoiceLedgerIntegrity, 6000);
 }
 
 async function loadTrialBalanceDashboard() {
@@ -392,7 +454,7 @@ function renderAgingChart(agingTotals) {
                     display: false
                 },
                 tooltip: {
-                    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.92)',
                     titleFont: { family: 'Inter', size: 13, weight: '600' },
                     bodyFont: { family: 'Inter', size: 14, weight: 'bold' },
                     padding: 12,
@@ -411,14 +473,14 @@ function renderAgingChart(agingTotals) {
             scales: {
                 x: {
                     grid: { display: false, drawBorder: false },
-                    ticks: { color: '#94a3b8', font: { family: 'Inter', size: 11 }, maxRotation: 0, minRotation: 0 }
+                    ticks: { color: '#64748b', font: { family: 'Inter', size: 11 }, maxRotation: 0, minRotation: 0 }
                 },
                 y: {
                     beginAtZero: true,
                     border: { display: false },
-                    grid: { color: 'rgba(255, 255, 255, 0.05)', drawTicks: false },
+                    grid: { color: 'rgba(15, 23, 42, 0.055)', drawTicks: false },
                     ticks: {
-                        color: '#94a3b8',
+                        color: '#64748b',
                         font: { family: 'Inter', size: 11 },
                         padding: 10,
                         callback: function (value) {
@@ -449,7 +511,7 @@ function renderExpenseChart(expenses) {
     if (expenses.length === 0) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.font = '14px Inter';
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = '#64748b';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('No expenses recorded YTD', canvas.width / 2, canvas.height / 2);
@@ -502,7 +564,7 @@ function renderExpenseChart(expenses) {
                     }
                 },
                 tooltip: {
-                    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.92)',
                     titleFont: { family: 'Inter', size: 13 },
                     bodyFont: { family: 'Inter', size: 14, weight: 'bold' },
                     padding: 12,
@@ -739,7 +801,7 @@ async function loadExpenses() {
                 },
                 options: {
                     responsive: true, maintainAspectRatio: false, cutout: '70%',
-                    plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 12 } } }
+                    plugins: { legend: { position: 'right', labels: { color: '#64748b', font: { size: 11 }, boxWidth: 12 } } }
                 }
             });
         }
@@ -918,6 +980,9 @@ function initJournalForm() {
 window.accountingJS = {
     loadTrialBalanceDashboard: loadTrialBalanceDashboard,
     repairInvoiceLedger,
+    loadInvoiceLedgerIntegrity,
+    toggleLedgerSyncDetail,
+    retryOutboxEvent,
     openJournalModal: () => {
         document.getElementById('modalJournal').classList.remove('d-none');
         document.getElementById('formJournal').reset();

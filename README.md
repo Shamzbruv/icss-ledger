@@ -184,6 +184,34 @@ An internet connection is required to load records or save changes.
 App icons are code-native assets under `public/assets/app-icons/`. The Invoice
 navigation and page header use inline SVG so they render without an icon font.
 
+## Accounting ↔ invoice sync
+
+The ledger follows the invoices. Every invoice event (created, edited, paid,
+payment removed, deleted) runs one sync for that invoice: it compares what the
+invoice says (total billed, amount paid) with what the ledger holds for it and
+posts only the difference as a labelled "Ledger sync — …" journal. Nothing is
+edited or deleted, and running it again posts nothing once the books agree.
+
+- Revenue is recognised on the invoice's issue date (accrual), payments on the
+  payment date (Jamaica time). Cash payments go to 1000 Cash on Hand, everything
+  else to 1010 Bank. Deposits held in 2010 are applied to the invoice.
+- USD invoices use the invoice's own locked rate, else the rate its revenue was
+  first booked at, else the rate in Accounting settings.
+- An invoice marked PAID is treated as paid in full even if "amount paid" was
+  left at 0; the Accounting page flags these.
+- Closed periods are never posted into; the adjustment is dated today instead.
+- A sweep runs hourly (first pass two minutes after boot) to catch anything an
+  event missed. Set `LEDGER_AUTO_SYNC=off` to turn the sweep off; events still sync.
+
+Accounting → Dashboard shows the reconciliation: invoices in and out of step,
+A/R per invoices vs the ledger, failed postings, and the exact journals a sync
+would post (**Review fixes**). **Sync ledger** posts them. From a shell:
+
+```bash
+node scripts/repair_invoice_ledger.js          # audit only
+node scripts/repair_invoice_ledger.js --apply  # post the adjusting journals
+```
+
 ## Recurring invoices (wire / cash subscriptions)
 
 Any subscription can bill itself: each **schedule** links a client to a plan (or a custom line item), and the daily job creates a normal invoice (same `INV-ICSS-###` numbering, PDF, Resend email and ledger posting as the manual form), emails it, marks it overdue when unpaid past the due date, and sends polite reminders until you mark it paid. Payment method is per schedule: **wire** or **cash**. No late fees are added.

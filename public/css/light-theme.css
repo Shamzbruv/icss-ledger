@@ -1,0 +1,97 @@
+/* ==========================================================================
+   Light theme finishing layer.
+   Loaded last on every Command Center page (layout.js injects it). The base
+   stylesheets carry the light palette; this file covers inline colours in the
+   page markup and a few components that were designed on a dark canvas.
+   ========================================================================== */
+
+body { background: radial-gradient(1200px 500px at 85% -10%, rgba(0, 174, 239, .07), transparent 60%), var(--bg-body); }
+
+/* Headings and text written inline as white for the old dark canvas */
+[style*="color: white"]:not(.btn):not(.badge):not(button),
+[style*="color:white"]:not(.btn):not(.badge):not(button),
+[style*="color: #fff"]:not(.btn):not(.badge):not(button),
+[style*="color:#fff"]:not(.btn):not(.badge):not(button),
+[style*="color: rgba(255,255,255"]:not(.btn):not(button),
+[style*="color: rgba(255, 255, 255"]:not(.btn):not(button) { color: var(--text-strong) !important; }
+[style*="color: #A0A0A0"], [style*="color:#A0A0A0"], [style*="color: #aebbd0"], [style*="color:#aab8c9"], [style*="color: #bbb"] { color: var(--text-muted) !important; }
+[style*="color: #ffa502"], [style*="color:#ffa502"] { color: #b45309 !important; }
+[style*="color: #2ed573"], [style*="color:#2ed573"] { color: #15803d !important; }
+[style*="color: #ff4757"], [style*="color:#ff4757"] { color: #dc2626 !important; }
+[style*="color:#7ee1cf"], [style*="color: #72dec9"], [style*="color:#79d8c7"] { color: #0f766e !important; }
+[style*="color: #7da0ff"] { color: #1d4ed8 !important; }
+[style*="color: #ffc107"] { color: #b45309 !important; }
+[style*="border: 1px solid rgba(255,255,255"] { border-color: var(--border-color) !important; }
+
+/* Page banners: light, branded, readable */
+.header-banner,
+.page-hero {
+    background: radial-gradient(circle at 90% 0%, rgba(0, 174, 239, .16), transparent 40%), linear-gradient(135deg, #ffffff, #eef6fc) !important;
+    border: 1px solid #dbeafe;
+    box-shadow: var(--shadow-sm) !important;
+    color: var(--text-strong);
+}
+.header-banner h1, .header-banner h2, .header-banner h3, .page-hero h1, .page-hero h2 { color: var(--primary-color) !important; }
+.header-banner p, .page-hero p { color: var(--text-muted) !important; }
+.header-banner .btn-light, .header-banner .btn-outline-light, .page-hero .btn-light, .page-hero .btn-outline-light {
+    background: #fff !important; color: var(--primary-color) !important; border: 1px solid #cbd5e1 !important;
+}
+.header-banner .btn-outline-light:hover, .header-banner .btn-light:hover { background: #f1f5f9 !important; }
+.btn-outline-light { color: var(--primary-color); border-color: #cbd5e1; }
+.btn-light { background: #fff; color: var(--text-main); border: 1px solid var(--border-color); }
+.btn-light:hover { background: #f1f5f9; }
+
+/* Cards: soft elevation instead of glow */
+.card, .section-box { box-shadow: var(--shadow-sm); }
+.card-action:hover { box-shadow: var(--shadow-lg); }
+.kpi-card .kpi-value { color: var(--text-strong); }
+.highlight-card { background: linear-gradient(145deg, #ffffff, #f0f9ff) !important; }
+
+/* Header + nav */
+.app-header { background: rgba(255, 255, 255, .9); box-shadow: 0 1px 0 var(--border-color); }
+.nav-link.active { color: var(--primary-color); background: #e0f2fe; box-shadow: inset 0 0 0 1px #bae6fd; }
+.nav-link:hover { color: var(--text-strong); }
+.header-logout:hover { color: #dc2626; }
+.menu-toggle.active { color: var(--text-strong) !important; text-shadow: none; }
+
+/* Back to top */
+.back-to-top { background: #fff; color: var(--primary-color); border-color: var(--border-color); box-shadow: var(--shadow-md); }
+
+/* Forms */
+.form-control, input, select, textarea { color: var(--text-main); }
+.form-control:focus, input:focus, select:focus, textarea:focus { background-color: #fff; }
+::placeholder { color: #94a3b8; }
+option { background: #fff; color: var(--text-main); }
+
+/* Tables */
+th { background-color: #f8fafc; }
+tr:hover td { background-color: #f8fafc; }
+
+/* Badges that were tuned for dark backgrounds */
+.badge-success { background: #dcfce7; color: #166534; }
+.badge-warning { background: #fef3c7; color: #92400e; }
+.badge-danger { background: #fee2e2; color: #991b1b; }
+.badge-info { background: #e0f2fe; color: #075985; }
+.badge-light { background: #f1f5f9; color: #334155; border: 1px solid var(--border-color); }
+.bg-secondary { color: #334155; }
+
+/* Modals */
+.modal-overlay { background: rgba(15, 23, 42, .45); }
+.modal-content, .modal { color: var(--text-main); }
+.modal-header h3, .modal-title { color: var(--text-strong); }
+
+/* Scrollbars */
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Text utilities */
+.text-muted { color: var(--text-muted) !important; }
+.text-warning-strong { color: #b45309 !important; }
+.text-white { color: var(--text-strong) !important; }
+
+/* Brand cyan is for fills; text in cyan needs a deeper shade on white */
+:root { --link-color: #0277b6; }
+a { color: var(--link-color); }
+a:hover { color: var(--primary-color); }
+.card h3, .card-title, .section-box h3, .card h2 { color: var(--primary-color); }
+.card-header h3 i, .card h3 i { color: #0284c7; }
