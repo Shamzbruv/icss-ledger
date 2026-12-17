@@ -259,6 +259,9 @@ const recurringInvoiceRoutes = require('./src/routes/recurringInvoices')({
 router.use('/api/recurring-invoices', recurringInvoiceRoutes.router);
 router.use('/api/jobs', recurringInvoiceRoutes.jobs);
 
+// ICSS Family Finance — household budgeting and the planning assistant.
+router.use('/api/family-finance', require('./src/routes/familyFinance')(supabase));
+
 const DEFAULT_LINK_HUB = {
     profile: {
         name: 'iCreate Solutions & Services',

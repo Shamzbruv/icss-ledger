@@ -12,6 +12,7 @@
     "build:pages": "python3 scripts/build-public-pages.py"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@supabase/supabase-js": "^2.39.0",
     "archiver": "^7.0.1",
     "bcryptjs": "^2.4.3",

@@ -256,3 +256,34 @@ In the app, **Recurring Invoices → Dry run today's job** does the same while s
 
 ### Mark an invoice paid
 Recurring Invoices → recurring invoice → **Record payment**: date received, net amount received, method, reference, notes. A full amount marks it **Paid** (reminders stop, optional thank-you receipt with PDF). A smaller amount marks it **Partial** and shows the shortfall (e.g. wire fees) so you can decide whether to follow up; reminders continue for the balance. Payments are posted to the ledger (wire → bank 1010, cash → 1000).
+
+## ICSS Family Finance (household planning assistant)
+
+A shared household budget for the family, under **Command Center → Family Finance** (`/family-finance`). Ask in plain words, typed or spoken, for example *"We need groceries this week, but we also need J$200,000 for the hospital. How much can we afford to spend?"*. It answers from the household's own records: account balances, bills and loans, expected income, the hospital goal, the grocery list and the baby checklist. It never moves money and never makes up prices or income.
+
+### How it works
+- **Tables:** migration `sql/11_family_finance.sql` adds 16 `ff_*` tables (households, members, accounts, income, obligations, goals, grocery items/prices/lists, baby items, transactions, allocations, conversations, messages, pending actions), all with RLS on. The server reaches them only through the service key, and every request is scoped to the signed-in user's household.
+- **Calculations are deterministic** (`src/services/familyFinance/engine.js`): integer cents, half-up rounding, America/Jamaica dates. Each figure is labelled **confirmed** (entered or confirmed by you), **estimate** (worked out from recorded prices or expected income) or **to be confirmed** (missing). A budget built from estimates is never presented as verified.
+- **Priority order:** (1) food and medical essentials, (2) hospital and baby, (3) required bills and loans, (4) tithes and commitments per your rule, (5) flexible repayments such as family rent arrears, (6) emergency savings and other goals, (7) optional spending. This order bends to dates: a required bill due before the next reliable income is paid before this period's hospital savings when the hospital payment falls later. Essentials are never pushed down. When money doesn't cover the essentials, a **survival budget** is shown.
+- **Groceries:** a reusable household item list with essential/optional flags, substitutes and minimum quantities. You record real prices (store, date, receipt or your own entry); the planner never guesses one. Checking a list against the safe budget drops optional items first, then tries cheaper substitutes, then smaller quantities, and names any essential food shortfall. **Finish shopping** records what you actually spent.
+- **Hospital goal:** seeded at J$200,000 for Feb–Mar 2027. The saved amount and the deadline are "to be confirmed" until you enter them. The page shows what remains, the time left and the amount needed per week and per month, and recalculates as things change. When the goal can't be reached it explains the gap and offers options without counting on new income.
+- **Baby checklist:** stages (before delivery, shortly after, can wait, optional), groups (clothing, diapers, hygiene, sleeping, transport, feeding, other) and status (needed, owned, gifted, borrowed, purchased). Nothing is assumed to be bought new.
+- **Money came in:** suggests a split across essentials, upcoming bills, hospital, baby, required debt, tithe, flexible debt, savings and remaining. You can accept it, change it or reject it. It records a plan only; you move the money yourself.
+- **Changes need your confirmation:** anything the assistant wants to save (a price, a payment, a new balance, a goal update) is shown first as a pending change with **Confirm / Cancel**. That always applies to voice input. Each pending change can be confirmed only once.
+- **Sharing:** the first person to open the page creates the household. In **Money setup → Members** the owner adds the spouse's email, and they join the same household the next time they sign in.
+
+### Assistant brain
+With `ANTHROPIC_API_KEY` set, Claude (`claude-opus-5-5` by default) handles the conversation. It can only call read-only planning tools that run the same engine, plus a "propose a change" tool that creates a pending change. Without a key, or if a call fails, the built-in rule-based planner answers instead and gives the same numbers. Voice uses the browser's speech recognition (Chrome/Edge/Safari); no audio is sent to the server.
+
+| Variable | Purpose |
+|---|---|
+| `ANTHROPIC_API_KEY` | Optional. Turns on the Claude conversation. Without it the built-in planner answers. |
+| `FAMILY_ASSISTANT_MODEL` | Optional model override (default `claude-opus-5-5`). |
+| `FAMILY_ASSISTANT_EFFORT` | Optional: `low`, `medium` (default) or `high`. |
+| `FAMILY_ASSISTANT_FALLBACKS` | `off` disables Claude's server-side refusal fallback (on by default). |
+| `FAMILY_ASSISTANT_AI` | `off` forces the built-in planner even when a key is set. |
+
+### First setup
+1. Run `sql/11_family_finance.sql` in Supabase (already applied to the ICSS Ledger project).
+2. Open **Family Finance → Money setup**. Add accounts with real balances, income (mark each confirmed, expected or uncertain), bills and loans with due dates (tick *essential* for medical items), the weekly food minimum, and the tithe rule.
+3. Under **Groceries**, add the usual items and record prices from a receipt. Under **Hospital & Baby**, enter what has been saved for the hospital and the confirmed date, then go through the baby checklist.
