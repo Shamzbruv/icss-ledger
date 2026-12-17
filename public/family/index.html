@@ -4,103 +4,81 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="robots" content="noindex">
-    <meta name="theme-color" content="#f5f7fb">
-    <title>Family Finance | ICSS Command Center</title>
-    <link rel="icon" href="/assets/icss-logo.png">
-    <link rel="manifest" href="/command-center.webmanifest">
+    <meta name="theme-color" content="#0f766e">
+    <title>Family Finance</title>
+    <link rel="icon" href="/family/icon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/family/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/assets/app-icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="/css/style.css?v=20261215-light">
-    <link rel="stylesheet" href="/css/pwa.css?v=20261215-light">
-    <style>
-        .ff-tabs { display: flex; gap: .35rem; flex-wrap: wrap; margin: 0 0 1rem; position: sticky; top: 0; z-index: 5; background: var(--bg-body, #f5f7fb); padding: .5rem 0; }
-        .ff-tab { border: 1px solid var(--border-color, #e2e8f0); background: #fff; color: var(--text-main, #1e293b); border-radius: 999px; padding: .45rem .9rem; font-weight: 600; font-size: .9rem; cursor: pointer; }
-        .ff-tab[aria-selected="true"] { background: var(--primary-color, #0b5cab); border-color: var(--primary-color, #0b5cab); color: #fff; }
-        .ff-panel[hidden] { display: none !important; }
-        .ff-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
-        .ff-stat { background: #fff; border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: .8rem 1rem; }
-        .ff-stat small { color: var(--text-muted, #64748b); display: block; font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
-        .ff-stat strong { display: block; font-size: 1.25rem; color: var(--text-strong, #0f172a); margin-top: .15rem; }
-        .ff-stat span { font-size: .8rem; color: var(--text-muted, #64748b); }
-        .ff-basis { display: inline-block; font-size: .7rem; font-weight: 700; border-radius: 999px; padding: .05rem .5rem; margin-left: .25rem; vertical-align: middle; }
-        .ff-basis.confirmed { background: #dcfce7; color: #166534; }
-        .ff-basis.estimate { background: #fef9c3; color: #854d0e; }
-        .ff-basis.to_be_confirmed, .ff-basis.unknown { background: #e2e8f0; color: #334155; }
-        .ff-banner { border-radius: 12px; padding: .85rem 1rem; margin-bottom: 1rem; }
-        .ff-banner.survival { background: #fee2e2; border: 1px solid #fca5a5; color: #7f1d1d; }
-        .ff-banner.info { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0c4a6e; }
-        .ff-chat { display: flex; flex-direction: column; gap: .75rem; max-height: 60vh; overflow-y: auto; padding: .25rem; }
-        .ff-msg { max-width: 92%; padding: .7rem .9rem; border-radius: 14px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; }
-        .ff-msg.user { align-self: flex-end; background: var(--primary-color, #0b5cab); color: #fff; border-bottom-right-radius: 4px; }
-        .ff-msg.assistant { align-self: flex-start; background: #fff; border: 1px solid var(--border-color, #e2e8f0); border-bottom-left-radius: 4px; color: var(--text-main, #1e293b); }
-        .ff-msg .ff-meta { display: block; font-size: .72rem; opacity: .7; margin-top: .35rem; }
-        .ff-compose { display: flex; gap: .5rem; align-items: flex-end; margin-top: .75rem; }
-        .ff-compose textarea { flex: 1; min-height: 52px; max-height: 160px; resize: vertical; }
-        .ff-mic { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--border-color, #e2e8f0); background: #fff; font-size: 1.2rem; cursor: pointer; flex: none; }
-        .ff-mic.listening { background: #fee2e2; border-color: #ef4444; color: #b91c1c; animation: ffpulse 1.2s infinite; }
-        @keyframes ffpulse { 50% { box-shadow: 0 0 0 8px rgba(239,68,68,.15); } }
-        .ff-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
-        .ff-chip { text-transform: none; letter-spacing: normal; font-weight: 500; text-align: left; border: 1px solid var(--border-color, #e2e8f0); background: #fff; border-radius: 999px; padding: .3rem .7rem; font-size: .82rem; cursor: pointer; color: var(--text-main, #1e293b); }
-        .ff-card { border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px; padding: .7rem .85rem; background: #f8fafc; margin-top: .5rem; font-size: .88rem; white-space: normal; }
-        .ff-card h4 { margin: 0 0 .4rem; font-size: .92rem; }
-        .ff-card table { width: 100%; border-collapse: collapse; }
-        .ff-card td { padding: .2rem .3rem; border-bottom: 1px dashed #e2e8f0; vertical-align: top; }
-        .ff-card td.num, .ff-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-        .ff-short { color: #b91c1c; font-weight: 600; }
-        .ff-ok { color: #15803d; font-weight: 600; }
-        .ff-pending { border: 2px solid #f59e0b; background: #fffbeb; border-radius: 12px; padding: .7rem .9rem; margin: .5rem 0; }
-        .ff-pending .ff-actions { margin-top: .5rem; }
-        .ff-pending select.form-control { max-width: 280px !important; min-width: 220px; }
-        .ff-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
-        .ff-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
-        .ff-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-        .ff-table th, .ff-table td { padding: .45rem .4rem; border-bottom: 1px solid var(--border-color, #e2e8f0); text-align: left; vertical-align: middle; }
-        .ff-table th { color: var(--text-muted, #64748b); font-size: .76rem; text-transform: uppercase; letter-spacing: .03em; }
-        .ff-table input.form-control, .ff-table select.form-control { padding: .3rem .45rem; min-height: 34px; font-size: .88rem; }
-        .ff-inline-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .5rem; align-items: end; margin-top: .75rem; }
-        .ff-inline-form .form-control { width: 100%; min-height: 42px; }
-        .ff-inline-form label { font-size: .78rem; color: var(--text-muted, #64748b); display: block; margin-bottom: .15rem; }
-        .ff-muted { color: var(--text-muted, #64748b); font-size: .85rem; }
-        .ff-stage { margin-top: 1rem; }
-        .ff-stage h3 { font-size: 1rem; margin: 0 0 .4rem; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
-        .ff-progress { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: .5rem 0; }
-        .ff-progress > div { height: 100%; background: linear-gradient(90deg, #0ea5e9, #22c55e); }
-        .ff-bucket { display: grid; grid-template-columns: 1fr 140px; gap: .5rem; align-items: center; padding: .35rem 0; border-bottom: 1px dashed #e2e8f0; }
-        .ff-bucket small { display: block; color: var(--text-muted, #64748b); }
-        .ff-toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: .6rem 1rem; border-radius: 10px; z-index: 50; max-width: 92vw; }
-        @media (max-width: 640px) {
-            .ff-table thead { display: none; }
-            .ff-table tr { display: block; border: 1px solid var(--border-color, #e2e8f0); border-radius: 10px; margin-bottom: .5rem; padding: .25rem .5rem; background: #fff; }
-            .ff-table td { display: flex; justify-content: space-between; gap: .5rem; border: 0; padding: .3rem 0; }
-            .ff-table td::before { content: attr(data-label); color: var(--text-muted, #64748b); font-size: .78rem; }
-            .ff-chat { max-height: 55vh; }
-        }
-    </style>
-    <script defer src="/js/pwa.js?v=20261101"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/family/family.css?v=20261217">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="/js/config.js?v=restore-20261029"></script>
-    <script type="module" src="/js/layout.js?v=20261217-family"></script>
-    <script type="module" src="/js/family-finance.js?v=20261217"></script>
-    <link rel="stylesheet" href="/css/light-theme.css?v=20261215">
+    <script type="module" src="/family/app.js?v=20261217-space"></script>
 </head>
 <body>
-<div class="container fade-in">
-    <section class="page-hero">
-        <div>
-            <span class="page-eyebrow">ICSS Family Finance</span>
-            <h2>Family Planning Assistant</h2>
-            <p>Groceries, the hospital fund and baby preparations, planned from your own records. Nothing moves or is saved without your say-so.</p>
-        </div>
-    </section>
+<div id="loadingView" class="fx-center"><div class="fx-spinner" aria-label="Loading"></div></div>
 
+<!-- Sign in -->
+<main id="signinView" class="fx-center" hidden>
+    <form class="fx-auth card" id="signinForm">
+        <div class="fx-auth-brand"><span class="fx-mark"><i class="fas fa-house-user" aria-hidden="true"></i></span><div><strong>Family Finance</strong><small>Our household plan</small></div></div>
+        <h1>Welcome home</h1>
+        <p class="ff-muted">Sign in to plan groceries, the hospital fund and the baby's things together.</p>
+        <label for="signinEmail">Email</label>
+        <input class="form-control" id="signinEmail" type="email" autocomplete="username" required>
+        <label for="signinPassword">Password</label>
+        <input class="form-control" id="signinPassword" type="password" autocomplete="current-password" required>
+        <div class="fx-error" id="signinError" role="alert" hidden></div>
+        <button class="btn btn-primary btn-block" type="submit" id="signinBtn">Sign in</button>
+        <p class="ff-muted fx-small">No sign-in yet? Ask the person who set up your household to add you under <em>Money setup → Household members</em>.</p>
+    </form>
+</main>
+
+<!-- First-run questionnaire -->
+<main id="onboardView" hidden>
+    <header class="fx-topbar fx-topbar-plain">
+        <div class="fx-brand"><span class="fx-mark"><i class="fas fa-house-user" aria-hidden="true"></i></span><div><strong>Family Finance</strong><small id="obSubtitle">Getting to know your situation</small></div></div>
+        <button class="btn btn-sm btn-ghost" type="button" id="obExit" hidden>Back to our plan</button>
+    </header>
+    <div class="fx-wizard">
+        <div class="fx-steps" id="obSteps" aria-label="Questionnaire progress"></div>
+        <div class="fx-progressbar"><div id="obProgress"></div></div>
+        <section class="card fx-step" id="obBody" aria-live="polite"></section>
+        <div class="fx-wizard-nav">
+            <button class="btn btn-ghost" type="button" id="obBack">Back</button>
+            <span class="ff-muted fx-small" id="obCount"></span>
+            <button class="btn btn-primary" type="button" id="obNext">Next</button>
+        </div>
+    </div>
+</main>
+
+<!-- The family space -->
+<div id="appView" hidden>
+    <header class="fx-topbar">
+        <div class="fx-brand"><span class="fx-mark"><i class="fas fa-house-user" aria-hidden="true"></i></span><div><strong id="hhName">Family Finance</strong><small id="hhMembers"></small></div></div>
+        <div class="fx-top-actions">
+            <button class="btn btn-sm btn-ghost" type="button" id="answersBtn"><i class="fas fa-clipboard-list" aria-hidden="true"></i> <span>Our answers</span></button>
+            <details class="fx-menu">
+                <summary class="btn btn-sm btn-ghost" aria-label="Account"><i class="fas fa-user-circle" aria-hidden="true"></i> <span id="whoami"></span></summary>
+                <div class="fx-menu-pop">
+                    <button type="button" id="passwordBtn">Change password</button>
+                    <button type="button" id="signoutBtn">Sign out</button>
+                </div>
+            </details>
+        </div>
+    </header>
+
+<div class="container">
+    <div id="confirmBanner" class="ff-banner info" hidden></div>
     <div id="survivalBanner" class="ff-banner survival" hidden></div>
     <div class="ff-stats" id="stats"></div>
 
     <nav class="ff-tabs" role="tablist" aria-label="Family Finance sections">
-        <button class="ff-tab" role="tab" aria-selected="true" data-tab="assistant">Assistant</button>
-        <button class="ff-tab" role="tab" aria-selected="false" data-tab="groceries">Groceries</button>
-        <button class="ff-tab" role="tab" aria-selected="false" data-tab="hospital">Hospital &amp; Baby</button>
-        <button class="ff-tab" role="tab" aria-selected="false" data-tab="money">Money setup</button>
-        <button class="ff-tab" role="tab" aria-selected="false" data-tab="income">Income split</button>
+        <button class="ff-tab" role="tab" aria-selected="true" data-tab="assistant"><i class="fas fa-comments" aria-hidden="true"></i> Assistant</button>
+        <button class="ff-tab" role="tab" aria-selected="false" data-tab="groceries"><i class="fas fa-basket-shopping" aria-hidden="true"></i> Groceries</button>
+        <button class="ff-tab" role="tab" aria-selected="false" data-tab="hospital"><i class="fas fa-baby" aria-hidden="true"></i> Hospital &amp; Baby</button>
+        <button class="ff-tab" role="tab" aria-selected="false" data-tab="money"><i class="fas fa-wallet" aria-hidden="true"></i> Money setup</button>
+        <button class="ff-tab" role="tab" aria-selected="false" data-tab="income"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i> Income split</button>
     </nav>
 
     <!-- Assistant -->
@@ -199,9 +177,12 @@
                 <h2 class="card-title">Household members</h2>
                 <div id="membersBox"></div>
                 <form id="inviteForm" class="ff-inline-form">
-                    <div><label for="inviteEmail">Spouse's email (their Command Center login)</label><input class="form-control" id="inviteEmail" type="email" required></div>
-                    <div><button class="btn btn-secondary" type="submit">Add to household</button></div>
+                    <div><label for="inviteName">Name</label><input class="form-control" id="inviteName" type="text" maxlength="60"></div>
+                    <div><label for="inviteEmail">Email</label><input class="form-control" id="inviteEmail" type="email" required></div>
+                    <div><label for="invitePassword">Temporary password</label><input class="form-control" id="invitePassword" type="text" minlength="8" maxlength="72" autocomplete="off" placeholder="8+ characters"></div>
+                    <div><button class="btn btn-secondary" type="submit">Create their sign-in</button></div>
                 </form>
+                <p class="ff-muted fx-small" id="inviteNote">Their sign-in opens this family space only. Give them the temporary password in person; they can change it from the account menu. If they already have a sign-in, leave the password blank and they keep their own.</p>
             </div>
         </div>
         <div class="card">
@@ -237,5 +218,21 @@
         </div>
     </section>
 </div>
+</div>
+
+<dialog id="passwordDialog" class="fx-dialog">
+    <form method="dialog" id="passwordForm">
+        <h2>Change password</h2>
+        <label for="newPassword">New password</label>
+        <input class="form-control" id="newPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+        <label for="newPassword2">Type it again</label>
+        <input class="form-control" id="newPassword2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+        <div class="fx-error" id="passwordError" role="alert" hidden></div>
+        <div class="ff-actions" style="justify-content:flex-end;margin-top:1rem;">
+            <button class="btn btn-ghost" value="cancel" formnovalidate>Cancel</button>
+            <button class="btn btn-primary" id="passwordSave" value="save">Save</button>
+        </div>
+    </form>
+</dialog>
 </body>
 </html>

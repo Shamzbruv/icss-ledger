@@ -12,6 +12,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.location.href = '/login.html';
         return;
     }
+    // Family-only sign-ins belong in the family space, not the Command Center.
+    if (session?.user?.app_metadata?.family_only === true) {
+        window.location.replace('/family/');
+        return;
+    }
 
     // 3. Inject FontAwesome if not already present
     if (!document.querySelector('link[href*="font-awesome"]')) {
@@ -57,7 +62,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <a href="/partner-contracts" class="nav-link ${(window.location.pathname.includes('partner-contracts') || window.location.pathname.includes('halomanage-partnerships') || window.location.pathname.includes('referral-contracts')) ? 'active' : ''}"><i class="fas fa-handshake"></i><span>Partner Contracts</span></a>
                 <a href="/client-care-pulse" class="nav-link ${window.location.pathname.includes('client-care') ? 'active' : ''}"><i class="fas fa-heart-pulse"></i><span>Client Care</span></a>
                 <a href="/accounting" class="nav-link ${window.location.pathname.includes('accounting') ? 'active' : ''}"><i class="fas fa-chart-line"></i><span>Accounting</span></a>
-                <a href="/family-finance" class="nav-link ${['/family-finance', '/family-finance.html'].includes(window.location.pathname) ? 'active' : ''}"><i class="fas fa-house-user" aria-hidden="true"></i><span>Family Finance</span></a>
                 <button type="button" class="header-install" data-app-install aria-label="Install ICSS Command Center" title="Install Command Center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg><span>Install app</span></button>
                 <button id="logoutBtn" class="header-logout" title="Logout" aria-label="Logout"><i class="fas fa-arrow-right-from-bracket"></i><span>Sign out</span></button>
             </nav>

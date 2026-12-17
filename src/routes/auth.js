@@ -20,7 +20,7 @@ module.exports = function authRoutes({ getConfig, createAuthClient, verifyToken,
                 return res.status(401).json({error:'The email address or password is incorrect.'});
             }
             if(!data?.session?.access_token||!data.session.refresh_token)return res.status(503).json({error:'The authentication service did not return a session. Please try again.'});
-            res.json({success:true,session:data.session,redirect:`${basePath}/dashboard`});
+            res.json({success:true,session:data.session,redirect:data.user?.app_metadata?.family_only===true?`${basePath}/family/`:`${basePath}/dashboard`});
         }catch{res.status(503).json({error:'The authentication service could not be reached. Please check that the ICSS Supabase project is active and try again.'});}
     });
     router.get('/check',async(req,res)=>{

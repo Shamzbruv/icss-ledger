@@ -98,6 +98,37 @@ function createRepo(supabase) {
         return must(supabase.from('ff_members').insert({ household_id: householdId, email: clean, display_name: displayName || null, role: 'member' }).select().single());
     }
 
+    /**
+     * A sign-in for a family member that opens the family space only. The
+     * account is marked family_only in app_metadata (which only the service key
+     * can set), and the server refuses Command Center requests from it.
+     */
+    async function createFamilyLogin(householdId, { email, password, displayName }) {
+        const clean = String(email || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) throw http(400, 'Enter a valid email address.');
+        if (typeof password !== 'string' || password.length < 8 || password.length > 72) throw http(400, 'Choose a temporary password of 8 to 72 characters.');
+        const name = displayName ? String(displayName).trim().slice(0, 60) : null;
+        const { data, error } = await supabase.auth.admin.createUser({
+            email: clean, password, email_confirm: true,
+            app_metadata: { family_only: true }, user_metadata: name ? { full_name: name } : {}
+        });
+        let userId = data?.user?.id || null;
+        let existingAccount = false;
+        if (error) {
+            const exists = error.code === 'email_exists' || /already (been )?registered|already exists/i.test(error.message || '');
+            if (!exists) throw http(502, 'The sign-in could not be created. Please try again.');
+            existingAccount = true; // Their own password stays as it is.
+        }
+        const rows = await must(supabase.from('ff_members').select('*').eq('household_id', householdId).ilike('email', clean));
+        if (rows.length) {
+            const patch = { ...(name ? { display_name: name } : {}), ...(userId ? { user_id: userId } : {}) };
+            if (Object.keys(patch).length) await must(supabase.from('ff_members').update(patch).eq('id', rows[0].id));
+        } else {
+            await must(supabase.from('ff_members').insert({ household_id: householdId, email: clean, display_name: name, role: 'member', user_id: userId }));
+        }
+        return { email: clean, created: !existingAccount, existing_account: existingAccount };
+    }
+
     async function updateSettings(householdId, patch) {
         const current = await must(supabase.from('ff_households').select('settings').eq('id', householdId).single());
         const settings = { ...(current.settings || {}), ...patch };
@@ -235,7 +266,7 @@ function createRepo(supabase) {
     }
 
     return {
-        ensureHousehold, listMembers, inviteMember, updateSettings, loadSnapshot,
+        ensureHousehold, listMembers, inviteMember, createFamilyLogin, updateSettings, loadSnapshot,
         list, insert, update, remove, recordPrice, listTransactions,
         currentGroceryList, groceryListFor,
         getOrCreateConversation, conversationMessages, addMessage, saveConversationState, latestConversation,

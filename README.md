@@ -259,7 +259,7 @@ Recurring Invoices → recurring invoice → **Record payment**: date received, 
 
 ## ICSS Family Finance (household planning assistant)
 
-A shared household budget for the family, under **Command Center → Family Finance** (`/family-finance`). Ask in plain words, typed or spoken, for example *"We need groceries this week, but we also need J$200,000 for the hospital. How much can we afford to spend?"*. It answers from the household's own records: account balances, bills and loans, expected income, the hospital goal, the grocery list and the baby checklist. It never moves money and never makes up prices or income.
+A shared household budget for the family, in its own space at **`/family/`** with its own sign-in screen and look. It has no Command Center menu and no links back to it; it runs on the same Railway service and the same Supabase project. The old `/family-finance` address redirects there. Ask in plain words, typed or spoken, for example *"We need groceries this week, but we also need J$200,000 for the hospital. How much can we afford to spend?"*. It answers from the household's own records: account balances, bills and loans, expected income, the hospital goal, the grocery list and the baby checklist. It never moves money and never makes up prices or income.
 
 ### How it works
 - **Tables:** migration `sql/11_family_finance.sql` adds 16 `ff_*` tables (households, members, accounts, income, obligations, goals, grocery items/prices/lists, baby items, transactions, allocations, conversations, messages, pending actions), all with RLS on. The server reaches them only through the service key, and every request is scoped to the signed-in user's household.
@@ -270,7 +270,16 @@ A shared household budget for the family, under **Command Center → Family Fina
 - **Baby checklist:** stages (before delivery, shortly after, can wait, optional), groups (clothing, diapers, hygiene, sleeping, transport, feeding, other) and status (needed, owned, gifted, borrowed, purchased). Nothing is assumed to be bought new.
 - **Money came in:** suggests a split across essentials, upcoming bills, hospital, baby, required debt, tithe, flexible debt, savings and remaining. You can accept it, change it or reject it. It records a plan only; you move the money yourself.
 - **Changes need your confirmation:** anything the assistant wants to save (a price, a payment, a new balance, a goal update) is shown first as a pending change with **Confirm / Cancel**. That always applies to voice input. Each pending change can be confirmed only once.
-- **Sharing:** the first person to open the page creates the household. In **Money setup → Members** the owner adds the spouse's email, and they join the same household the next time they sign in.
+- **First-run questionnaire:** the first time the household opens the space, it asks about the situation one topic at a time:
+  - who is in the household
+  - the baby and the hospital (due date, cost, amount saved, when payment is due)
+  - money on hand, with any money set aside for the hospital
+  - income, and how sure each source is
+  - bills, loans and flexible debts such as rent owed to family
+  - the weekly food minimum, the tithe rule, the usual groceries with prices paid, and baby items already owned, gifted or borrowed
+
+  Before anything is saved it reads back what it understood, with confirmed/estimate labels, a "still to confirm" list and a first plan built from those answers. **Looks right — save it** then fills in the accounts, income, bills, grocery list, prices, hospital goal, baby checklist and household rules. **Our answers** reopens the questionnaire filled in from what is saved. Answering again updates the same records: rows you leave out are switched off, not deleted, and nothing is duplicated. Code: `src/services/familyFinance/onboarding.js`, `public/family/onboarding.js`.
+- **Sharing and sign-ins:** the first person to open the space creates the household. In **Money setup → Household members** the owner creates a sign-in for their spouse: email, name and a temporary password. That account is marked `family_only` (in Supabase `app_metadata`, which only the server can set). The server refuses every Command Center API request from it, and the Command Center login sends it to `/family/`. A spouse who already has a sign-in keeps their own password and joins the household. Anyone can change their password from the account menu.
 
 ### Assistant brain
 With `ANTHROPIC_API_KEY` set, Claude (`claude-opus-5-5` by default) handles the conversation. It can only call read-only planning tools that run the same engine, plus a "propose a change" tool that creates a pending change. Without a key, or if a call fails, the built-in rule-based planner answers instead and gives the same numbers. Voice uses the browser's speech recognition (Chrome/Edge/Safari); no audio is sent to the server.
@@ -285,5 +294,5 @@ With `ANTHROPIC_API_KEY` set, Claude (`claude-opus-5-5` by default) handles the 
 
 ### First setup
 1. Run `sql/11_family_finance.sql` in Supabase (already applied to the ICSS Ledger project).
-2. Open **Family Finance → Money setup**. Add accounts with real balances, income (mark each confirmed, expected or uncertain), bills and loans with due dates (tick *essential* for medical items), the weekly food minimum, and the tithe rule.
-3. Under **Groceries**, add the usual items and record prices from a receipt. Under **Hospital & Baby**, enter what has been saved for the hospital and the confirmed date, then go through the baby checklist.
+2. Open `https://<your-site>/family/`, sign in, and answer the questionnaire. Check the read-back, then save.
+3. Create your spouse's sign-in under **Money setup → Household members**. Fill in anything listed under *Still to confirm* when you know it (**Our answers** or the tabs).

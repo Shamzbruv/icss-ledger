@@ -52,7 +52,7 @@ const initializeAuth = async () => {
                     }));
                     if (saved.error) throw saved.error;
                     if (!saved.data?.session) throw new Error('No authenticated session was created. Please try again.');
-                    window.location.href = '/dashboard';
+                    window.location.href = typeof result.redirect === 'string' && result.redirect.startsWith('/') ? result.redirect : '/dashboard';
 
                 } catch (err) {
                     console.error('Login error:', err.message);
@@ -70,6 +70,7 @@ const initializeAuth = async () => {
             const supabase = await withAuthTimeout(() => window.ensureSupabaseClient());
             const { data: { session } } = await withAuthTimeout(() => supabase.auth.getSession());
             if (session) {
+                if (session.user?.app_metadata?.family_only === true) { window.location.href = '/family/'; return; }
                 if (window.location.pathname.endsWith('login.html') || window.location.pathname === '/' || window.location.pathname.endsWith('/login')) {
                     console.log('Session found, redirecting to dashboard');
                     window.location.href = '/dashboard';

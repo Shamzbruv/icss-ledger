@@ -1,6 +1,9 @@
-// ICSS Family Finance — page logic. Every figure shown comes from the server's
-// deterministic engine; this file only displays it and sends the household's
-// own edits. Anything the assistant wants to save appears as a Confirm card.
+// Family Finance — its own space at /family, apart from the Command Center.
+// Every figure shown comes from the server's deterministic engine; this file
+// only displays it and sends the household's own edits. Anything the assistant
+// wants to save appears as a Confirm card. First visit: the questionnaire.
+
+import { createOnboarding } from './onboarding.js?v=20261217-space';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,12 +24,16 @@ const SUGGESTIONS = [
     'What do we need to cut back on to reach our hospital goal?'
 ];
 
-const state = { household: null, members: [], snapshot: null, overview: null, pending: [], conversationId: null, messages: [], list: null, transactions: [], allocations: [], aiEnabled: false, voice: false };
+const state = { user: null, household: null, members: [], snapshot: null, overview: null, pending: [], conversationId: null, messages: [], list: null, transactions: [], allocations: [], aiEnabled: false, voice: false };
 
 async function api(path, options = {}) {
     const response = await window.apiFetch(`/api/family-finance${path}`, { ...options, body: options.body ? JSON.stringify(options.body) : undefined });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+    if (!response.ok) {
+        const error = new Error(data.error || `Request failed (${response.status})`);
+        error.status = response.status;
+        throw error;
+    }
     return data;
 }
 
@@ -64,8 +71,7 @@ async function loadPlan() {
     renderMoney();
 }
 
-async function loadAll() {
-    const household = await api('/household');
+async function loadAll(household) {
     state.household = household.household;
     state.members = household.members;
     state.member = household.member;
@@ -84,7 +90,14 @@ async function loadAll() {
     renderTransactions();
     renderAllocHistory();
     renderMembers();
-    if (household.created) toast('Family Finance is set up. Add your balances, income and bills under Money setup to get started.');
+    renderHeader();
+}
+
+function renderHeader() {
+    const names = state.members.map(x => x.display_name || x.email.split('@')[0]);
+    $('hhName').textContent = state.household?.name && state.household.name !== 'ICSS Family Finance' ? state.household.name : 'Family Finance';
+    $('hhMembers').textContent = names.join(' & ');
+    $('whoami').textContent = state.member?.display_name || state.user?.email || '';
 }
 
 // ─── Top stats & survival banner ────────────────────────────────────────────
@@ -99,6 +112,9 @@ function renderStats() {
         <div class="ff-stat"><small>Next reliable income</small><strong>${b.period.nextIncome ? longDate(b.period.nextIncome.date) : 'Not set'}</strong><span>${b.period.nextIncome ? `${esc(b.period.nextIncome.name)} · ${J(b.period.nextIncome.amountCents)}` : `planning ${b.period.days} days ahead`}</span></div>
         <div class="ff-stat"><small>Safe grocery limit</small><strong>${b.limitCents !== null ? J(b.limitCents) : 'Needs food minimum'}</strong><span>${b.limitCents !== null ? `until ${longDate(b.period.to)} · ${J(b.perWeekCents)}/wk ${basis(b.basis)}` : 'set it in Money setup → Household rules'}</span></div>
         <div class="ff-stat"><small>Hospital fund</small><strong>${h ? (h.savedCents !== null ? `${J(h.savedCents)} / ${J(h.targetCents)}` : `${J(h.targetCents)} goal`) : '—'}</strong><span>${h ? (h.savedCents === null ? 'saved amount to be confirmed' : `${progress}% · ${J(h.perWeekCents)}/wk needed`) : ''}</span></div>`;
+    const questions = (b.questions || []).map(q => q.text);
+    $('confirmBanner').hidden = !questions.length;
+    $('confirmBanner').innerHTML = questions.length ? `<strong>Still to confirm:</strong> ${questions.map(esc).join(' ')} <button type="button" class="btn btn-sm btn-secondary" data-open-answers>Update our answers</button>` : '';
     const banner = $('survivalBanner');
     if (b.survival) {
         banner.hidden = false;
@@ -349,7 +365,7 @@ function renderList() {
 }
 
 function renderItems() {
-    const items = state.snapshot?.groceryItems || [];
+    const items = (state.snapshot?.groceryItems || []).filter(i => i.active !== false);
     $('itemsTable').innerHTML = `<thead><tr><th>Item</th><th>Unit</th><th>Usual</th><th>Min</th><th>Type</th><th>Cheaper swaps</th><th>Last price</th><th>Record a price</th><th></th></tr></thead><tbody>
     ${items.length ? items.map(i => `<tr data-item="${i.id}">
         <td data-label="Item"><input class="form-control" type="text" data-f="name" value="${esc(i.name)}"></td>
@@ -475,7 +491,7 @@ $('babyForm').addEventListener('submit', event => {
 const FREQ = ['monthly', 'fortnightly', 'semi_monthly', 'weekly', 'once'];
 const TABLES = {
     accountsTable: {
-        resource: 'accounts', rows: () => state.snapshot?.accounts || [],
+        resource: 'accounts', rows: () => (state.snapshot?.accounts || []).filter(r => r.active !== false),
         columns: [
             { key: 'name', label: 'Name', type: 'text' },
             { key: 'kind', label: 'Type', type: 'select', options: ['bank', 'cash', 'savings', 'mobile_wallet', 'other'] },
@@ -487,7 +503,7 @@ const TABLES = {
         defaults: { kind: 'bank', balance_confirmed: true }
     },
     incomeTable: {
-        resource: 'income', rows: () => state.snapshot?.incomes || [],
+        resource: 'income', rows: () => (state.snapshot?.incomes || []).filter(r => r.active !== false),
         columns: [
             { key: 'name', label: 'Source', type: 'text' },
             { key: 'amount', label: 'Amount (J$)', type: 'money' },
@@ -499,7 +515,7 @@ const TABLES = {
         defaults: { frequency: 'monthly', reliability: 'confirmed', tithe_applies: true }
     },
     obligationsTable: {
-        resource: 'obligations', rows: () => state.snapshot?.obligations || [],
+        resource: 'obligations', rows: () => (state.snapshot?.obligations || []).filter(r => r.active !== false),
         columns: [
             { key: 'name', label: 'Name', type: 'text' },
             { key: 'category', label: 'Kind', type: 'select', options: ['bill', 'loan', 'medical', 'tithe', 'commitment', 'flexible_debt', 'savings', 'other'] },
@@ -593,18 +609,30 @@ $('settingsForm').addEventListener('submit', event => {
 });
 
 function renderMembers() {
-    $('membersBox').innerHTML = `<ul>${state.members.map(m => `<li>${esc(m.display_name || m.email)} <small class="ff-muted">${esc(m.role)}${m.user_id ? '' : ' · invited, not signed in yet'}</small></li>`).join('')}</ul>`;
-    $('inviteForm').hidden = state.member?.role !== 'owner';
+    $('membersBox').innerHTML = `<ul>${state.members.map(m => `<li>${esc(m.display_name || m.email)} <small class="ff-muted">${esc(m.email)} · ${esc(m.role)}${m.user_id ? '' : ' · no sign-in yet'}</small></li>`).join('')}</ul>`;
+    const owner = state.member?.role === 'owner';
+    $('inviteForm').hidden = !owner;
+    $('inviteNote').hidden = !owner;
+    const waiting = state.members.find(m => !m.user_id);
+    if (owner && waiting && !$('inviteEmail').value) {
+        $('inviteEmail').value = waiting.email;
+        $('inviteName').value = waiting.display_name || '';
+    }
 }
 
 $('inviteForm').addEventListener('submit', event => {
     event.preventDefault();
     guard(async () => {
-        await api('/household/members', { method: 'POST', body: { email: $('inviteEmail').value } });
-        state.members = (await api('/household')).members;
+        const password = $('invitePassword').value;
+        const r = await api('/household/members', { method: 'POST', body: { email: $('inviteEmail').value, display_name: $('inviteName').value || undefined, password: password || undefined } });
+        const household = await api('/household');
+        state.members = household.members;
         renderMembers();
+        renderHeader();
         event.target.reset();
-        toast('Added. When they sign in to the Command Center with that email, they\'ll see this household.');
+        toast(r.created ? `Sign-in created. They can open this page and sign in with ${r.email} and the temporary password.`
+            : r.existing_account ? `${r.email} already has a sign-in; they keep their own password and will see this household.`
+                : 'Added. They\'ll see this household when they sign in with that email.');
     }, event.submitter);
 });
 
@@ -689,4 +717,106 @@ document.querySelectorAll('.ff-tab').forEach(tab => tab.addEventListener('click'
 const initialTab = document.querySelector(`.ff-tab[data-tab="${location.hash.slice(1)}"]`);
 if (initialTab) initialTab.click();
 
-loadAll().catch(error => toast(`Could not load Family Finance: ${error.message}`));
+// ─── The space: sign in → questionnaire (first time) → plan ───────────────
+const VIEWS = ['loadingView', 'signinView', 'onboardView', 'appView'];
+function show(view) { VIEWS.forEach(v => { $(v).hidden = v !== view; }); }
+
+const onboarding = createOnboarding({
+    api, toast,
+    onDone: () => openSpace().catch(error => toast(`Could not load your plan: ${error.message}`)),
+    onExit: () => show('appView')
+});
+
+async function openQuestionnaire(firstTime) {
+    show('onboardView');
+    await onboarding.open({ firstTime, userKey: state.user?.id });
+}
+
+async function openSpace() {
+    show('loadingView');
+    const household = await api('/household');
+    if (!household.onboarded) return openQuestionnaire(true);
+    show('appView');
+    await loadAll(household);
+}
+
+async function start() {
+    const supabase = await window.ensureSupabaseClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) { show('signinView'); return; }
+    state.user = session.user;
+    try {
+        await openSpace();
+    } catch (error) {
+        if (error.status === 401) { await supabase.auth.signOut().catch(() => {}); show('signinView'); return; }
+        show('appView');
+        toast(`Could not load Family Finance: ${error.message}`);
+    }
+}
+
+$('signinForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = $('signinBtn');
+    const error = $('signinError');
+    button.disabled = true;
+    button.textContent = 'Signing in…';
+    error.hidden = true;
+    try {
+        const response = await fetch(`${window.CONFIG.API_BASE_URL}/auth/login`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: $('signinEmail').value, password: $('signinPassword').value }), signal: AbortSignal.timeout(18000)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Unable to sign in.');
+        const supabase = await window.ensureSupabaseClient();
+        const saved = await supabase.auth.setSession({ access_token: result.session.access_token, refresh_token: result.session.refresh_token });
+        if (saved.error || !saved.data?.session) throw new Error('No session was created. Please try again.');
+        $('signinPassword').value = '';
+        await start();
+    } catch (err) {
+        error.textContent = ['TimeoutError', 'AbortError'].includes(err.name) ? 'The sign-in service did not respond. Please try again.' : err.message;
+        error.hidden = false;
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Sign in';
+    }
+});
+
+document.addEventListener('click', event => {
+    if (event.target.closest('[data-open-answers]')) openQuestionnaire(false).catch(error => toast(error.message));
+});
+$('answersBtn').addEventListener('click', () => openQuestionnaire(false).catch(error => toast(error.message)));
+$('signoutBtn').addEventListener('click', async () => {
+    const supabase = await window.ensureSupabaseClient();
+    await supabase.auth.signOut().catch(() => {});
+    location.replace('/family/');
+});
+$('passwordBtn').addEventListener('click', () => {
+    document.querySelector('.fx-menu').open = false;
+    $('passwordError').hidden = true;
+    $('passwordForm').reset();
+    $('passwordDialog').showModal();
+});
+$('passwordForm').addEventListener('submit', async event => {
+    if (event.submitter?.value !== 'save') return;
+    event.preventDefault();
+    const a = $('newPassword').value;
+    const b = $('newPassword2').value;
+    const fail = message => { $('passwordError').textContent = message; $('passwordError').hidden = false; };
+    if (a.length < 8) return fail('Use at least 8 characters.');
+    if (a !== b) return fail('The two passwords are different.');
+    $('passwordSave').disabled = true;
+    try {
+        const supabase = await window.ensureSupabaseClient();
+        const { error } = await supabase.auth.updateUser({ password: a });
+        if (error) throw error;
+        $('passwordDialog').close();
+        toast('Password changed.');
+    } catch (err) {
+        fail(err.message || 'The password could not be changed.');
+    } finally {
+        $('passwordSave').disabled = false;
+    }
+});
+
+start().catch(error => { show('signinView'); toast(error.message); });

@@ -180,6 +180,11 @@ const checkAuth = async (req, res, next) => {
     if (token) {
         const user = await verifySupabaseJwt(token);
         if (user) {
+            // Family-only sign-ins (created from the family space) reach the
+            // family API and nothing in the Command Center.
+            if (user.app_metadata?.family_only === true && !currentPath.startsWith('/api/family-finance')) {
+                return res.status(403).json({ error: 'This sign-in is for ICSS Family Finance only.' });
+            }
             req.user = user;
             return next();
         }
@@ -208,6 +213,8 @@ const staticOptions = {
             ? 'public, max-age=3600' : 'no-cache');
     }
 };
+// Family Finance is its own space at /family (old address kept as a redirect).
+router.get(['/family-finance', '/family-finance.html'], (req, res) => res.redirect(301, `${BASE_PATH}/family/`));
 router.use(express.static(path.join(__dirname, 'main website file'), staticOptions));
 router.use(express.static(path.join(__dirname, 'public'), staticOptions));
 
