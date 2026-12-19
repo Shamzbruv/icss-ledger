@@ -96,6 +96,74 @@
                 transform: rotate(360deg);
             }
         }
+
+        /* Client Care uses the available space beside the Command Center sidebar,
+           rather than sizing the whole page to the table's intrinsic width. */
+        .client-care-page, .client-care-page .card, .client-care-page .dashboard-grid > div {
+            min-width: 0;
+            max-width: 100%;
+        }
+        .client-care-page { max-width: 1600px; }
+        .client-care-page .care-layout {
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--spacing-lg);
+        }
+        .care-add-service summary { cursor: pointer; font-weight: 600; }
+        .care-add-service summary:focus-visible, .care-table-scroll:focus-visible {
+            outline: 2px solid var(--primary-light);
+            outline-offset: 3px;
+        }
+        .care-add-service[open] summary { margin-bottom: var(--spacing-md); }
+        .care-add-service form { max-width: 760px; }
+        .client-care-page .care-card-heading { flex-wrap: wrap; gap: 12px; }
+        .client-care-page .table-responsive {
+            min-width: 0;
+            max-width: 100%;
+            margin-left: 0;
+            margin-right: 0;
+            overflow-x: auto;
+        }
+        .care-table-scroll { container-type: inline-size; }
+        .care-services-table { min-width: 960px; }
+        .care-services-table :is(th, td) { padding: 10px 12px; }
+        .care-services-table td { overflow-wrap: anywhere; }
+        .care-services-table td:nth-child(1) { min-width: 175px; }
+        .care-services-table td:nth-child(4) { min-width: 116px; }
+        .care-services-table td:last-child { min-width: 205px; }
+        .care-edit-button { display: inline-flex; margin-top: 8px; }
+        .care-row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .care-row-actions .btn { margin: 0 !important; white-space: normal; }
+        #editScheduleModal .modal-content { max-height: 90dvh; overflow-y: auto; overflow-x: hidden; }
+        #editScheduleModal .modal-body > .d-flex { flex-wrap: wrap; }
+        #editScheduleModal .modal-body > .d-flex > div { min-width: min(140px, 100%); }
+        #editScheduleModal .modal-footer > div { flex-wrap: wrap; }
+        @container (max-width: 1000px) {
+            .care-services-table, .care-services-table tbody { display: block; min-width: 0; width: 100%; }
+            .care-services-table thead { display: none; }
+            .care-services-table tbody tr {
+                display: flex; flex-wrap: wrap; gap: 0;
+                width: 100%; margin: 0; padding: 12px;
+                border: 0; border-bottom: 1px solid var(--border-color);
+                border-radius: 0; box-shadow: none;
+            }
+            .care-services-table tbody tr:last-child { border-bottom: 0; }
+            .care-services-table tbody td {
+                display: block; flex: 1 1 150px; min-width: 0 !important;
+                padding: 8px 10px; border: 0; width: auto;
+                overflow-wrap: anywhere;
+            }
+            .care-services-table tbody td:first-child,
+            .care-services-table tbody td:last-child,
+            .care-services-table tbody td[colspan] { flex: 1 1 100%; }
+            .care-services-table tbody td::before {
+                content: attr(data-label); display: block; width: auto;
+                font-size: .72rem; font-weight: 600; text-transform: uppercase;
+                letter-spacing: .04em; color: var(--text-muted); margin-bottom: 4px;
+            }
+            .care-services-table tbody td[colspan]::before { display: none; }
+            .care-services-table tbody td > * { width: auto; }
+            .care-services-table tbody td .care-row-actions { width: 100%; }
+        }
     </style>
 
     <meta name="theme-color" content="#f5f7fb">
@@ -116,7 +184,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script type="module" src="js/layout.js?v=20261101-app"></script>
 
-    <div class="container fade-in">
+    <div class="container fade-in client-care-page">
 
         <div class="mb-4 text-center">
             <h1>Client Care Pulse Dashboard</h1>
@@ -135,12 +203,12 @@
 
         <!-- SCHEDULED REPORTS TAB -->
         <div id="tab-scheduled" class="fade-in">
-            <div class="dashboard-grid two-cols" style="align-items: start;">
+            <div class="dashboard-grid care-layout" style="align-items: start;">
 
                 <!-- ADD NEW SERVICE FORM -->
                 <div>
-                    <div class="card">
-                        <h4 class="card-title">➕ Add New Service</h4>
+                    <details class="card care-add-service">
+                        <summary class="card-title">➕ Add New Service</summary>
                         <form id="addServiceForm">
                             <div class="mb-3">
                                 <label>Client</label>
@@ -289,13 +357,13 @@
 
                             <button type="submit" class="btn btn-primary w-100 mt-3">Create Subscription</button>
                         </form>
-                    </div>
+                    </details>
                 </div>
 
                 <!-- ACTIVE SERVICES LIST -->
                 <div>
                     <div class="card">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-3 care-card-heading">
                             <h4 class="card-title" style="margin-bottom: 0; border: none;">📡 Active Monitored Services
                             </h4>
                             <div>
@@ -303,8 +371,8 @@
                             </div>
                         </div>
 
-                        <div class="table-responsive">
-                            <table class="table-mobile-cards">
+                        <div class="table-responsive care-table-scroll" role="region" aria-label="Active monitored services" tabindex="0">
+                            <table class="table-mobile-cards care-services-table">
                                 <thead>
                                     <tr>
                                         <th>Client</th>
@@ -318,7 +386,7 @@
                                 </thead>
                                 <tbody id="servicesTableBody">
                                     <tr>
-                                        <td colspan="6" class="text-center">Loading...</td>
+                                        <td colspan="7" class="text-center">Loading...</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -327,7 +395,7 @@
 
                     <!-- REPORT HISTORY (Moved inside this tab) -->
                     <div class="card mt-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-3 care-card-heading">
                             <h4 class="card-title" style="margin-bottom: 0; border: none;">📜 Report History</h4>
                             <button class="btn btn-secondary btn-sm" onclick="loadReportHistory()">Refresh
                                 History</button>
@@ -402,7 +470,7 @@
         <div id="summaryModal" class="modal-overlay d-none">
             <div class="modal-content card fade-in"
                 style="max-width: 600px; width: 90%; margin: 50px auto; overflow-y: auto; max-height: 80vh;">
-                <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-3 care-card-heading">
                     <h3 id="modalTitle" style="margin:0;">Monthly Summary Details</h3>
                     <button class="btn btn-sm btn-outline-light" onclick="closeModal()">Close</button>
                 </div>
@@ -414,7 +482,7 @@
         <!-- RENEWAL MODAL -->
         <div id="renewalModal" class="modal-overlay d-none">
             <div class="modal-content card fade-in" style="max-width: 400px; width: 90%; margin: 100px auto;">
-                <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-3 care-card-heading">
                     <h3 style="margin:0;">Set Renewal Date</h3>
                     <button class="btn btn-sm btn-outline-light" onclick="closeRenewalModal()">Close</button>
                 </div>
@@ -659,7 +727,7 @@
                 const tbody = document.getElementById('servicesTableBody');
 
                 if (services.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-center">No active subscriptions found.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center">No active subscriptions found.</td></tr>';
                     return;
                 }
 
@@ -685,6 +753,15 @@
                     const missingInfo = computeMissingInfo(meta, planName);
                     const paypalFailureEvents = new Set(['BILLING.SUBSCRIPTION.PAYMENT.FAILED', 'PAYMENT.SALE.REVERSED', 'PAYMENT.CAPTURE.DECLINED', 'PAYMENT.CAPTURE.DENIED']);
                     const hasVerifiedPayPalFailure = paypalFailureEvents.has(s.paypal_last_event_type);
+                    // JSON-encode each argument and HTML-escape the entire attribute.
+                    // Names such as VC's Electrical Depot must not break the edit handler.
+                    const editHandler = 'openEditScheduleModal(' + [
+                        s.id, s.plan_id, s.frequency, s.send_day_of_week ?? null,
+                        s.send_day_of_month ?? null, s.send_time || '09:00',
+                        s.timezone || 'America/Jamaica', encodeURIComponent(JSON.stringify(meta)),
+                        encodeURIComponent(clientName), encodeURIComponent(clientEmail),
+                        encodeURIComponent(planName)
+                    ].map(value => JSON.stringify(value ?? null)).join(',') + ')';
                     const requestInfoBtn = (missingInfo.length > 0 && clientEmail)
                         ? `<button class="btn btn-sm btn-warning" data-request-info="${s.id}" onclick="requestClientInfo('${s.id}', ${missingInfo.length})" style="margin-left: 5px;" title="Emails ${escapeHtml(clientEmail)} a link to fill in: ${escapeHtml(missingInfo.join('; '))}">📋 Request Info (${missingInfo.length})</button>`
                         : '';
@@ -697,6 +774,7 @@
                                 <small>${escapeHtml(clientEmail)}</small>
                                 ${missingInfo.length > 0 ? `<br><small style="color: var(--warning-color);">⚠ Missing ${missingInfo.length} detail${missingInfo.length > 1 ? 's' : ''}</small>` : ''}
                                 ${/^\d{11,}$/.test(String(meta.ga_property_id || '').trim()) ? `<br><small style="color: var(--warning-color);" title="Property IDs are normally 9–10 digits. A longer number is usually the Data Stream ID. Open Edit Service and press Test Google Analytics.">⚠ Analytics ID looks like a Stream ID</small>` : ''}
+                                <div><button type="button" class="btn btn-sm btn-secondary care-edit-button" onclick="${escapeHtml(editHandler)}">Edit Service</button></div>
                             </div>
                         </td>
                         <td><div class="cell-content">${escapeHtml(planName || 'Unknown Plan')}<br><small>Billing: ${escapeHtml(billingCycle.charAt(0).toUpperCase() + billingCycle.slice(1))}</small></div></td>
@@ -711,21 +789,21 @@
                         <td>${nextRun}</td>
                         <td>${s.next_renewal_date ? formatDateOnly(s.next_renewal_date) : 'Not Set'}</td>
                         <td>${s.last_emailed_at ? new Date(s.last_emailed_at).toLocaleDateString() : 'Never'}</td>
-                        <td>
+                        <td><div class="care-row-actions">
                             <button class="btn btn-sm btn-info" onclick="openRenewalModal('${s.id}', '${s.next_renewal_date || ''}')">Set Renewal</button>
-                            <button class="btn btn-sm btn-secondary" onclick="openEditScheduleModal('${s.id}', '${s.plan_id}', '${s.frequency}', ${s.send_day_of_week}, ${s.send_day_of_month}, '${s.send_time || '09:00'}', '${s.timezone || 'America/Jamaica'}', '${encodeURIComponent(JSON.stringify(meta)).replace(/'/g, '%27')}', '${encodeURIComponent(clientName)}', '${encodeURIComponent(clientEmail)}', '${encodeURIComponent(planName)}')">Edit Service</button>
+                            
                             <button class="btn btn-sm btn-info" onclick="previewReport('${s.id}')" title="Runs the real checks and shows the report as the client would see it. Nothing is sent or saved.">Preview</button>
                             <button class="btn btn-sm btn-primary" onclick="runCheck('${s.id}')" title="Runs the checks AND emails the report to the client">Run Now</button>
                             <button class="btn btn-sm btn-warning" onclick="sendSubscriptionDeclineAlert('${s.id}')" title="${hasVerifiedPayPalFailure ? 'Send the verified PayPal subscription decline alert' : 'No verified PayPal payment failure is recorded'}" style="margin-left: 5px;" ${hasVerifiedPayPalFailure ? '' : 'disabled'}>Subscription Decline</button>
                             ${requestInfoBtn}
                             <button class="btn btn-sm btn-danger" onclick="deleteService('${s.id}')" style="margin-left: 5px;">Delete</button>
-                        </td>
+                        </div></td>
                     </tr>
                 `}).join('');
 
             } catch (e) {
                 console.error(e);
-                document.getElementById('servicesTableBody').innerHTML = '<tr><td colspan="6" class="text-center" style="color: var(--danger-color);">Error loading services</td></tr>';
+                document.getElementById('servicesTableBody').innerHTML = '<tr><td colspan="7" class="text-center" style="color: var(--danger-color);">Error loading services</td></tr>';
             }
         }
 
@@ -1274,7 +1352,7 @@
         function applyTableLabels() {
             const tables = document.querySelectorAll('.table-mobile-cards');
             tables.forEach(table => {
-                const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.innerText);
+                const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
                 const rows = table.querySelectorAll('tbody tr');
                 rows.forEach(row => {
                     const cells = row.querySelectorAll('td');
