@@ -1462,7 +1462,11 @@
                 const acct = data.serviceAccountEmail ? `<div style="margin-top:6px;">Reporting account: <code>${escapeHtml(data.serviceAccountEmail)}</code></div>` : '';
                 if (data.ok) {
                     const s = data.sample || {};
-                    out.innerHTML = `<div style="color: var(--success-color);"><strong>✅ Connected.</strong> Google returned real data for the last 7 days: ${Number(s.visitors || 0).toLocaleString()} visitors, ${Number(s.visits || 0).toLocaleString()} visits, ${Number(s.pageViews || 0).toLocaleString()} page views.</div>${data.siteHasTag ? '' : '<div style="color: var(--warning-color); margin-top:4px;">⚠ But we could not find the Google counting code on the website’s homepage, so these numbers may be zero or from another source.</div>'}`;
+                    const hasRecordedActivity = [s.visitors, s.visits, s.pageViews].some(value => Number(value || 0) > 0);
+                    const detectionNote = data.siteHasTag ? '' : hasRecordedActivity
+                        ? '<div class="text-muted" style="margin-top:4px;">Tracking data is available. The tag was not visible in the initial homepage HTML; sites that load analytics after consent or through JavaScript may behave this way. The connection is working, though this check cannot independently verify the source of the recorded traffic.</div>'
+                        : '<div style="color: var(--warning-color); margin-top:4px;">No activity was recorded in this period, and the tag was not visible in the initial homepage HTML. This does not necessarily mean tracking is missing: consent-based or JavaScript-loaded tags may not appear here. Check after allowing analytics on the live site.</div>';
+                    out.innerHTML = `<div style="color: var(--success-color);"><strong>✅ Connected.</strong> Google returned data for the last 7 days: ${Number(s.visitors || 0).toLocaleString()} visitors, ${Number(s.visits || 0).toLocaleString()} visits, ${Number(s.pageViews || 0).toLocaleString()} page views.</div>${detectionNote}`;
                     return;
                 }
 
